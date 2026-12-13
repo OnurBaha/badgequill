@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BadgeQuill.Application/BadgeQuill.Application.csproj" />
+    <Project Path="src/BadgeQuill.Core/BadgeQuill.Core.csproj" />
+    <Project Path="src/BadgeQuill.Domain/BadgeQuill.Domain.csproj" />
+    <Project Path="src/BadgeQuill.Infrastructure/BadgeQuill.Infrastructure.csproj" />
+    <Project Path="src/BadgeQuill.Persistence/BadgeQuill.Persistence.csproj" />
+    <Project Path="src/BadgeQuill.WebAPI/BadgeQuill.WebAPI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BadgeQuill.Tests/BadgeQuill.Tests.csproj" />
+  </Folder>
+</Solution>
