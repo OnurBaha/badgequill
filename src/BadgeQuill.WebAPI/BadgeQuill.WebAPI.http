@@ -1,0 +1,6 @@
+@BadgeQuill_HostAddress = http://localhost:5205
+
+GET {{BadgeQuill_HostAddress}}/api/health
+Accept: application/json
+
+###
