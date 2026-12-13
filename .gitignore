@@ -1,0 +1,35 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+TestResults/
+coverage*.xml
+
+# Secrets & local configuration (NEVER commit!)
+.env
+.env.local
+**/appsettings.Development.json
+**/appsettings.Local.json
+*.pfx
+*.pem
+*.key
+
+# Local uploaded/private runtime storage
+storage/
+src/**/wwwroot/uploads/
+
+# Node / Frontend (React + Vite)
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+*.log
