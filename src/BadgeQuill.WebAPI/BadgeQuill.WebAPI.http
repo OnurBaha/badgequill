@@ -17,3 +17,20 @@ Content-Type: application/json
 GET {{BadgeQuill_HostAddress}}/api/auth/me
 Authorization: Bearer YOUR_ACCESS_TOKEN
 Accept: application/json
+
+### Public Verify (Seeded Valid Certificate)
+GET {{BadgeQuill_HostAddress}}/api/public/verify/BQ-2026-K9X4P2M7
+Accept: application/json
+
+### Public W3C Verifiable Credential Proof JSON
+GET {{BadgeQuill_HostAddress}}/api/public/verify/BQ-2026-K9X4P2M7/proof.json
+Accept: application/ld+json
+
+### Public Organization Ed25519 JWKS
+GET {{BadgeQuill_HostAddress}}/api/public/organizations/kalibre-akademi/.well-known/jwks.json
+Accept: application/json
+
+### Public Live SVG Verification Badge
+GET {{BadgeQuill_HostAddress}}/api/public/badge/BQ-2026-K9X4P2M7.svg
+Accept: image/svg+xml
+
