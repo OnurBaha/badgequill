@@ -10,6 +10,7 @@ public sealed class AnonymousTenantContext : ITenantContext
 {
     public Guid? OrganizationId => null;
     public Guid? UserId => null;
+    public string? Role => null;
     public bool IsPlatformAdmin => false;
     public bool IsAuthenticated => false;
 }

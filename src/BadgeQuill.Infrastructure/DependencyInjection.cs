@@ -1,7 +1,10 @@
+using BadgeQuill.Application.Abstractions;
 using BadgeQuill.Core.Abstractions;
 using BadgeQuill.Core.Options;
 using BadgeQuill.Core.Security;
 using BadgeQuill.Domain.Constants;
+using BadgeQuill.Infrastructure.Email;
+using BadgeQuill.Infrastructure.Security;
 using BadgeQuill.Infrastructure.Tenancy;
 using BadgeQuill.Infrastructure.Time;
 using Microsoft.Extensions.Configuration;
@@ -50,8 +53,17 @@ public static class DependencyInjection
                 }
             });
 
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName));
+
+        services.AddOptions<SecurityOptions>()
+            .Bind(configuration.GetSection(SecurityOptions.SectionName));
+
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddSingleton<IJwtTokenService, JwtTokenService>();
+        services.AddSingleton<IIpHashService, HmacIpHashService>();
+        services.AddScoped<IEmailService, DevLoggingEmailService>();
         services.AddScoped<ITenantContext, AnonymousTenantContext>();
 
         return services;
