@@ -87,7 +87,7 @@ tests/
 ## Roadmap
 
 - [x] Solution architecture, PostgreSQL 16 relational schema (13 tables), EF Core 10 Named Query Filters, initial migration, seeder & schema tests
-- [ ] JWT authentication, refresh token rotation, RBAC authorization, MediatR validation pipeline & rate limiting
+- [x] JWT authentication, refresh token rotation with reuse detection, corporate email OTP, RBAC authorization, MediatR validation pipeline & rate limiting
 - [ ] Dual cryptographic signing (`HMAC-SHA256` + `Ed25519` + W3C Verifiable Credentials), DNS TXT verification, KYB review, public `/verify/{code}` & live embeddable badges
 - [ ] QuestPDF + QRCoder PDF/PNG rendering, Maker-Checker approvals, async CSV bulk issuance & automated expiry/renewal reminders
 - [ ] External API keys, SSRF-safe encrypted webhooks with retry outbox & full integration tests

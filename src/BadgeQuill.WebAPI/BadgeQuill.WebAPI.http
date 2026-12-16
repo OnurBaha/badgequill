@@ -1,6 +1,19 @@
 @BadgeQuill_HostAddress = http://localhost:5205
 
+### Health Check
 GET {{BadgeQuill_HostAddress}}/api/health
 Accept: application/json
 
-###
+### Login (Seeded OrgAdmin)
+POST {{BadgeQuill_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "orgadmin@kalibreakademi.com",
+  "password": "Demo123!Dev"
+}
+
+### Get Current User (replace bearer token)
+GET {{BadgeQuill_HostAddress}}/api/auth/me
+Authorization: Bearer YOUR_ACCESS_TOKEN
+Accept: application/json
