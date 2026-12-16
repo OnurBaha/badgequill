@@ -3,8 +3,10 @@ using BadgeQuill.Core.Abstractions;
 using BadgeQuill.Core.Options;
 using BadgeQuill.Core.Security;
 using BadgeQuill.Domain.Constants;
+using BadgeQuill.Infrastructure.Dns;
 using BadgeQuill.Infrastructure.Email;
 using BadgeQuill.Infrastructure.Security;
+using BadgeQuill.Infrastructure.Storage;
 using BadgeQuill.Infrastructure.Tenancy;
 using BadgeQuill.Infrastructure.Time;
 using Microsoft.Extensions.Configuration;
@@ -59,10 +61,22 @@ public static class DependencyInjection
         services.AddOptions<SecurityOptions>()
             .Bind(configuration.GetSection(SecurityOptions.SectionName));
 
+        services.AddOptions<CryptoOptions>()
+            .Bind(configuration.GetSection(CryptoOptions.SectionName));
+
+        services.AddOptions<StorageOptions>()
+            .Bind(configuration.GetSection(StorageOptions.SectionName));
+
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddSingleton<IIpHashService, HmacIpHashService>();
+        services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
+        services.AddSingleton<IDocumentCryptoService, DocumentCryptoService>();
+        services.AddSingleton<IDocumentCodeGenerator, BrandDocumentCodeGenerator>();
+        services.AddSingleton<IDnsVerificationService, DnsClientVerificationService>();
+        services.AddSingleton<IPrivateFileStorageService, LocalPrivateFileStorageService>();
+
         services.AddScoped<IEmailService, DevLoggingEmailService>();
         services.AddScoped<ITenantContext, AnonymousTenantContext>();
 

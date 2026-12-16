@@ -1,3 +1,4 @@
+using BadgeQuill.Application.Abstractions;
 using BadgeQuill.Core.Abstractions;
 using BadgeQuill.Core.Options;
 using BadgeQuill.Domain.Entities;
@@ -12,6 +13,7 @@ public sealed class DatabaseSeeder
 {
     private readonly ApplicationDbContext _dbContext;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly IDocumentCryptoService _cryptoService;
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly BrandOptions _brandOptions;
     private readonly ILogger<DatabaseSeeder> _logger;
@@ -19,12 +21,14 @@ public sealed class DatabaseSeeder
     public DatabaseSeeder(
         ApplicationDbContext dbContext,
         IPasswordHasher passwordHasher,
+        IDocumentCryptoService cryptoService,
         IDateTimeProvider dateTimeProvider,
         IOptions<BrandOptions> brandOptions,
         ILogger<DatabaseSeeder> logger)
     {
         _dbContext = dbContext;
         _passwordHasher = passwordHasher;
+        _cryptoService = cryptoService;
         _dateTimeProvider = dateTimeProvider;
         _brandOptions = brandOptions.Value;
         _logger = logger;
@@ -81,9 +85,13 @@ public sealed class DatabaseSeeder
             DomainEmailVerifiedAtUtc = now.AddDays(-11),
             RequireApprovalWorkflow = false,
             EnablePublicDirectory = false,
-            RenewalReminderDaysJson = "[60,30,7]",
-            ActiveSigningKeyId = "org-ak-2026-v1"
+            RenewalReminderDaysJson = "[60,30,7]"
         };
+
+        // Generate real Ed25519 keypairs for seeded organizations (encrypted private keys at rest)
+        orgAcademy.ActiveSigningKeyId = null;
+        _cryptoService.EnsureOrganizationSigningKey(orgAcademy);
+        _cryptoService.EnsureOrganizationSigningKey(orgCalibration);
 
         _dbContext.Organizations.AddRange(orgAcademy, orgCalibration);
 
@@ -354,6 +362,13 @@ public sealed class DatabaseSeeder
             Status = DocumentStatus.Issued,
             MetadataJson = """{"serialNumber":"FLK-87V-99214","modelName":"Fluke 87V","inspectionScore":"PASS"}"""
         };
+
+        // Sign all issued & revoked demo documents with live canonical SHA-256 + HMAC-SHA256 + Ed25519 + StatusSignature
+        _cryptoService.SignIssuedDocument(docValidCert, orgAcademy);
+        _cryptoService.SignIssuedDocument(docOldOhs, orgAcademy);
+        _cryptoService.SignIssuedDocument(docRenewedOhs, orgAcademy);
+        _cryptoService.SignIssuedDocument(docRevokedDealer, orgAcademy);
+        _cryptoService.SignIssuedDocument(docOrg2Calibration, orgCalibration);
 
         _dbContext.IssuedDocuments.AddRange(
             docValidCert,
