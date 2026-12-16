@@ -27,7 +27,7 @@ public sealed class PostgreSqlSchemaModelTests
         => context.GetService<IDesignTimeModel>().Model;
 
     [Fact]
-    public void Model_ContainsAll13CoreTables_AndEnablesPgTrgmExtension()
+    public void Model_ContainsAll15CoreAndAuthTables_AndEnablesPgTrgmExtension()
     {
         using var context = CreateDesignContext();
         var model = GetDesignTimeModel(context);
@@ -52,7 +52,9 @@ public sealed class PostgreSqlSchemaModelTests
             "ApiKeys",
             "WebhookEndpoints",
             "WebhookDeliveries",
-            "AuditLogs"
+            "AuditLogs",
+            "RefreshTokens",
+            "EmailVerificationOtps"
         ];
 
         Assert.Equal(expectedTables.Length, tableNames.Count);
@@ -149,6 +151,17 @@ public sealed class PostgreSqlSchemaModelTests
             .GetIndexes()
             .ToDictionary(i => i.GetDatabaseName()!, StringComparer.Ordinal);
         Assert.Contains("Retrying", webhookDeliveryIndexes["IX_WebhookDeliveries_OutboxQueue"].GetFilter());
+
+        var refreshTokenIndexes = model.FindEntityType(typeof(RefreshToken))!
+            .GetIndexes()
+            .ToDictionary(i => i.GetDatabaseName()!, StringComparer.Ordinal);
+        Assert.True(refreshTokenIndexes["UX_RefreshTokens_TokenHash"].IsUnique);
+        Assert.Contains("RevokedAtUtc", refreshTokenIndexes["IX_RefreshTokens_User_Active"].GetFilter());
+
+        var otpIndexes = model.FindEntityType(typeof(EmailVerificationOtp))!
+            .GetIndexes()
+            .ToDictionary(i => i.GetDatabaseName()!, StringComparer.Ordinal);
+        Assert.Contains("ConsumedAtUtc", otpIndexes["IX_EmailVerificationOtps_Org_Target_Active"].GetFilter());
     }
 
     [Fact]
@@ -188,6 +201,7 @@ public sealed class PostgreSqlSchemaModelTests
     {
         public Guid? OrganizationId => organizationId;
         public Guid? UserId => null;
+        public string? Role => isPlatformAdmin ? "PlatformAdmin" : null;
         public bool IsPlatformAdmin => isPlatformAdmin;
         public bool IsAuthenticated => organizationId.HasValue || isPlatformAdmin;
     }
