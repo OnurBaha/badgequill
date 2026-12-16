@@ -41,6 +41,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<WebhookEndpoint> WebhookEndpoints => Set<WebhookEndpoint>();
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<EmailVerificationOtp> EmailVerificationOtps => Set<EmailVerificationOtp>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -76,67 +78,72 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
             .HasQueryFilter(QueryFilterNames.SoftDelete, e => e.DeletedAtUtc == null)
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         modelBuilder.Entity<OrganizationSigner>()
             .HasQueryFilter(QueryFilterNames.SoftDelete, e => e.DeletedAtUtc == null)
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         modelBuilder.Entity<DocumentTemplate>()
             .HasQueryFilter(QueryFilterNames.SoftDelete, e => e.DeletedAtUtc == null)
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         modelBuilder.Entity<ApiKey>()
             .HasQueryFilter(QueryFilterNames.SoftDelete, e => e.DeletedAtUtc == null)
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         modelBuilder.Entity<WebhookEndpoint>()
             .HasQueryFilter(QueryFilterNames.SoftDelete, e => e.DeletedAtUtc == null)
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         // Fail-closed tenant filters on non-soft-deletable tenant entities
         modelBuilder.Entity<KybVerificationRequest>()
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         modelBuilder.Entity<DocumentTemplateVersion>()
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         modelBuilder.Entity<IssuanceBatch>()
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         modelBuilder.Entity<IssuedDocument>()
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         modelBuilder.Entity<WebhookDelivery>()
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         modelBuilder.Entity<VerificationLog>()
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         modelBuilder.Entity<AuditLog>()
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
-                e => IsPlatformAdmin || (CurrentOrganizationId.HasValue && e.OrganizationId == CurrentOrganizationId.Value));
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
+
+        modelBuilder.Entity<EmailVerificationOtp>()
+            .HasQueryFilter(
+                QueryFilterNames.Tenant,
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
     }
 
     private void ApplyAuditAndNormalizationRules()
@@ -220,6 +227,31 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
             case VerificationLog log:
                 log.VerifiedAtUtc = DateTimePrecision.TruncateToMicroseconds(log.VerifiedAtUtc);
+                break;
+
+            case RefreshToken token:
+                token.ExpiresAtUtc = DateTimePrecision.TruncateToMicroseconds(token.ExpiresAtUtc);
+                if (token.RevokedAtUtc.HasValue)
+                {
+                    token.RevokedAtUtc = DateTimePrecision.TruncateToMicroseconds(token.RevokedAtUtc.Value);
+                }
+
+                break;
+
+            case EmailVerificationOtp otp:
+                otp.TargetEmail = TextNormalizer.NormalizeUnicode(otp.TargetEmail);
+                otp.NormalizedTargetEmail = TextNormalizer.NormalizeEmail(otp.TargetEmail);
+                otp.ExpiresAtUtc = DateTimePrecision.TruncateToMicroseconds(otp.ExpiresAtUtc);
+                if (otp.ConsumedAtUtc.HasValue)
+                {
+                    otp.ConsumedAtUtc = DateTimePrecision.TruncateToMicroseconds(otp.ConsumedAtUtc.Value);
+                }
+
+                if (otp.InvalidatedAtUtc.HasValue)
+                {
+                    otp.InvalidatedAtUtc = DateTimePrecision.TruncateToMicroseconds(otp.InvalidatedAtUtc.Value);
+                }
+
                 break;
         }
     }

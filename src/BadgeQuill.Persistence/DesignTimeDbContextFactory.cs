@@ -31,6 +31,7 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<App
     {
         public Guid? OrganizationId => null;
         public Guid? UserId => null;
+        public string? Role => "PlatformAdmin";
         public bool IsPlatformAdmin => true;
         public bool IsAuthenticated => false;
     }
