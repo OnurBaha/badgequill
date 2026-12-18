@@ -37,4 +37,28 @@ public sealed class DevLoggingEmailService : IEmailService
 
         return Task.CompletedTask;
     }
+
+    public Task SendExpiryReminderEmailAsync(
+        string toEmail,
+        string recipientName,
+        string organizationName,
+        string documentTitle,
+        string documentCode,
+        DateTime expiresAtUtc,
+        int daysRemaining,
+        CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation(
+            "[{Brand}] Expiry reminder dispatched to {Email} ({RecipientName}): '{Title}' ({Code}) issued by {Org} expires on {ExpiresAtUtc:yyyy-MM-dd} ({DaysRemaining}d remaining)",
+            _brandOptions.BrandName,
+            toEmail,
+            recipientName,
+            documentTitle,
+            documentCode,
+            organizationName,
+            expiresAtUtc,
+            daysRemaining);
+
+        return Task.CompletedTask;
+    }
 }

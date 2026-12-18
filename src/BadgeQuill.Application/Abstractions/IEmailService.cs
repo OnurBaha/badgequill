@@ -8,4 +8,14 @@ public interface IEmailService
         string otpCode,
         int expiresInMinutes,
         CancellationToken cancellationToken = default);
+
+    Task SendExpiryReminderEmailAsync(
+        string toEmail,
+        string recipientName,
+        string organizationName,
+        string documentTitle,
+        string documentCode,
+        DateTime expiresAtUtc,
+        int daysRemaining,
+        CancellationToken cancellationToken = default);
 }
