@@ -277,5 +277,16 @@ public sealed class AuthFlowBehavioralTests
             LastOtpCode = otpCode;
             return Task.CompletedTask;
         }
+
+        public Task SendExpiryReminderEmailAsync(
+            string toEmail,
+            string recipientName,
+            string organizationName,
+            string documentTitle,
+            string documentCode,
+            DateTime expiresAtUtc,
+            int daysRemaining,
+            CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
     }
 }
