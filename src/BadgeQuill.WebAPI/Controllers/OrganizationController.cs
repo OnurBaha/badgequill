@@ -1,7 +1,10 @@
 using BadgeQuill.Application.Features.Organizations.Commands;
 using BadgeQuill.Application.Features.Organizations.Dtos;
 using BadgeQuill.Application.Features.Organizations.Queries;
+using BadgeQuill.Application.Features.Organizations.Signers;
+using BadgeQuill.Application.Features.Organizations.Team;
 using BadgeQuill.Core.Exceptions;
+using BadgeQuill.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -116,8 +119,124 @@ public sealed class OrganizationController(ISender sender) : ControllerBase
         return File(file.ContentStream, file.ContentType, file.DownloadFileName);
     }
 
+    [HttpPost("logo")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    public async Task<IActionResult> UploadLogoAsync(IFormFile? file, CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            throw new ValidationAppException("File", "Logo image file is required.");
+        }
+
+        await using var stream = file.OpenReadStream();
+        var logoPath = await sender.Send(new UploadOrganizationLogoCommand(stream, file.FileName, GetClientIp()), cancellationToken);
+        return Ok(new { logoPath });
+    }
+
+    [HttpGet("signers")]
+    [ProducesResponseType<IReadOnlyList<SignerDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<SignerDto>>> GetSignersAsync(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetSignersQuery(), cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("signers")]
+    [ProducesResponseType<SignerDto>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<SignerDto>> CreateSignerAsync(
+        [FromBody] SignerMutationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new CreateSignerCommand(request.FullName, request.Title, request.IsDefault), cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, result);
+    }
+
+    [HttpPut("signers/{id:guid}")]
+    [ProducesResponseType<SignerDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<SignerDto>> UpdateSignerAsync(
+        Guid id,
+        [FromBody] SignerMutationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new UpdateSignerCommand(id, request.FullName, request.Title, request.IsDefault), cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("signers/{id:guid}/signature")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [ProducesResponseType<SignerDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<SignerDto>> UploadSignerSignatureAsync(
+        Guid id,
+        IFormFile? file,
+        CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            throw new ValidationAppException("File", "Signature image file is required.");
+        }
+
+        await using var stream = file.OpenReadStream();
+        var result = await sender.Send(new UploadSignerSignatureCommand(id, stream, file.FileName), cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpDelete("signers/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteSignerAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await sender.Send(new DeleteSignerCommand(id), cancellationToken);
+        return NoContent();
+    }
+
+    [HttpGet("team")]
+    [ProducesResponseType<IReadOnlyList<TeamMemberDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<TeamMemberDto>>> GetTeamAsync(CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetTeamMembersQuery(), cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("team")]
+    [ProducesResponseType<TeamMemberDto>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<TeamMemberDto>> CreateTeamMemberAsync(
+        [FromBody] CreateTeamMemberRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new CreateTeamMemberCommand(request.FullName, request.Email, request.TemporaryPassword, request.Role),
+            cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, result);
+    }
+
+    [HttpPut("team/{userId:guid}")]
+    [ProducesResponseType<TeamMemberDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<TeamMemberDto>> UpdateTeamMemberAsync(
+        Guid userId,
+        [FromBody] UpdateTeamMemberRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new UpdateTeamMemberCommand(userId, request.Role, request.IsActive), cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpDelete("team/{userId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteTeamMemberAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await sender.Send(new DeleteTeamMemberCommand(userId), cancellationToken);
+        return NoContent();
+    }
+
     private string? GetClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString();
 }
+
+public sealed record SignerMutationRequest(string FullName, string Title, bool IsDefault);
+
+public sealed record CreateTeamMemberRequest(string FullName, string Email, string TemporaryPassword, UserRole Role);
+
+public sealed record UpdateTeamMemberRequest(UserRole Role, bool IsActive);
 
 public sealed record UpdateOrganizationProfileRequest(
     string Name,

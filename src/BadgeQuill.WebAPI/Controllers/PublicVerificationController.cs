@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using BadgeQuill.Application.Features.Documents.Queries;
 using BadgeQuill.Application.Features.PublicVerification.Dtos;
 using BadgeQuill.Application.Features.PublicVerification.Queries;
 using BadgeQuill.Core.Options;
@@ -59,6 +60,24 @@ public sealed class PublicVerificationController(
         var safeCode = code.Trim().ToUpperInvariant();
         Response.Headers.ContentDisposition = $"attachment; filename=\"{safeCode}.vc.json\"";
         return Content(json, "application/ld+json", Encoding.UTF8);
+    }
+
+    [HttpGet("verify/{code}/pdf")]
+    public async Task<IActionResult> DownloadPublicPdfAsync(
+        string code,
+        CancellationToken cancellationToken)
+    {
+        var file = await sender.Send(new RenderPublicDocumentBinaryQuery(code, AsPng: false), cancellationToken);
+        return File(file.Bytes, file.ContentType, file.FileName);
+    }
+
+    [HttpGet("verify/{code}/png")]
+    public async Task<IActionResult> DownloadPublicPngAsync(
+        string code,
+        CancellationToken cancellationToken)
+    {
+        var file = await sender.Send(new RenderPublicDocumentBinaryQuery(code, AsPng: true), cancellationToken);
+        return File(file.Bytes, file.ContentType, file.FileName);
     }
 
     [HttpGet("organizations/{slug}/.well-known/jwks.json")]
@@ -152,6 +171,14 @@ public sealed class PublicVerificationController(
             ? $"Status: {result.VerificationStatus} | Recipient: {result.Document.RecipientName} | Code: {result.DocumentCode}"
             : $"Verify credential authenticity live with {brand}.";
 
+        var ogImageUrl = result.Document is not null
+            ? $"{GetBaseApiUrl()}/api/public/verify/{Uri.EscapeDataString(result.DocumentCode)}/png"
+            : null;
+
+        var ogImageMeta = ogImageUrl is not null
+            ? $"\n  <meta property=\"og:image\" content=\"{WebUtility.HtmlEncode(ogImageUrl)}\" />\n  <meta name=\"twitter:image\" content=\"{WebUtility.HtmlEncode(ogImageUrl)}\" />"
+            : string.Empty;
+
         var html = $"""
             <!doctype html>
             <html lang="en">
@@ -162,7 +189,7 @@ public sealed class PublicVerificationController(
               <meta property="og:title" content="{WebUtility.HtmlEncode(title)}" />
               <meta property="og:description" content="{WebUtility.HtmlEncode(description)}" />
               <meta property="og:url" content="{WebUtility.HtmlEncode(verifyUrl)}" />
-              <meta property="og:site_name" content="{WebUtility.HtmlEncode(brand)}" />
+              <meta property="og:site_name" content="{WebUtility.HtmlEncode(brand)}" />{ogImageMeta}
               <meta name="twitter:card" content="summary_large_image" />
               <meta name="twitter:title" content="{WebUtility.HtmlEncode(title)}" />
               <meta name="twitter:description" content="{WebUtility.HtmlEncode(description)}" />
