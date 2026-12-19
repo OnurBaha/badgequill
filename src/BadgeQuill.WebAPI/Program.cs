@@ -10,6 +10,7 @@ using BadgeQuill.Persistence;
 using BadgeQuill.Persistence.Seeding;
 using BadgeQuill.WebAPI.Middleware;
 using BadgeQuill.WebAPI.Security;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
@@ -63,9 +64,38 @@ builder.Services
             NameClaimType = CustomClaimTypes.UserId,
             RoleClaimType = CustomClaimTypes.Role
         };
+    })
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(
+        ApiKeyAuthenticationDefaults.Scheme,
+        _ => { });
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(ApiKeyAuthenticationDefaults.PolicyDocumentsRead, policy =>
+    {
+        policy.AddAuthenticationSchemes(ApiKeyAuthenticationDefaults.Scheme);
+        policy.RequireAuthenticatedUser();
+        policy.RequireClaim(ApiKeyAuthenticationDefaults.ScopeClaimType, ApiKeyScopes.DocumentsRead);
+    })
+    .AddPolicy(ApiKeyAuthenticationDefaults.PolicyDocumentsWrite, policy =>
+    {
+        policy.AddAuthenticationSchemes(ApiKeyAuthenticationDefaults.Scheme);
+        policy.RequireAuthenticatedUser();
+        policy.RequireClaim(ApiKeyAuthenticationDefaults.ScopeClaimType, ApiKeyScopes.DocumentsWrite);
     });
 
-builder.Services.AddAuthorization();
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? ["http://localhost:5173"];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FrontendClient", policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .WithExposedHeaders("Content-Disposition", "Retry-After");
+    });
+});
 
 // .NET 10 Sliding-Window Rate Limiting partitioned by resolved client IP
 builder.Services.AddRateLimiter(options =>
@@ -144,6 +174,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseCors("FrontendClient");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

@@ -90,7 +90,7 @@ tests/
 - [x] JWT authentication, refresh token rotation with reuse detection, corporate email OTP, RBAC authorization, MediatR validation pipeline & rate limiting
 - [x] Dual cryptographic signing (`HMAC-SHA256` + `Ed25519` + W3C Verifiable Credentials), DNS TXT verification, KYB review, public `/verify/{code}` & live embeddable badges
 - [x] QuestPDF + QRCoder PDF/PNG rendering, Maker-Checker approvals, async CSV bulk issuance & automated expiry/renewal reminders
-- [ ] External API keys, SSRF-safe encrypted webhooks with retry outbox & full integration tests
+- [x] External API keys (`X-Api-Key`), analytics overview, SSRF-safe encrypted webhooks with retry outbox & full backend security tests
 - [ ] React 19 + TypeScript + Tailwind CSS v4 frontend (TR/EN, Light/Dark, Template Studio, Public Verification & QR Scanner)
 
 ---
