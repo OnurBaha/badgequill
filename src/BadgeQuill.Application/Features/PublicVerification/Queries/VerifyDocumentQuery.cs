@@ -26,7 +26,8 @@ public sealed class VerifyDocumentQueryHandler(
     IDocumentCryptoService cryptoService,
     IIpHashService ipHashService,
     IDateTimeProvider dateTimeProvider,
-    IOptions<BrandOptions> brandOptions)
+    IOptions<BrandOptions> brandOptions,
+    IWebhookEventEnqueuer? webhookEnqueuer = null)
     : IRequestHandler<VerifyDocumentQuery, PublicVerificationResponse>
 {
     public async Task<PublicVerificationResponse> Handle(
@@ -102,6 +103,22 @@ public sealed class VerifyDocumentQueryHandler(
 
         if (request.RecordLog)
         {
+            if (!isBot && webhookEnqueuer is not null)
+            {
+                await webhookEnqueuer.EnqueueEventAsync(
+                    document.OrganizationId,
+                    WebhookEventTypes.DocumentVerified,
+                    new
+                    {
+                        documentId = document.Id,
+                        documentCode = document.DocumentCode,
+                        resultStatus = resultStatus.ToString(),
+                        source = request.Source.ToString(),
+                        verifiedAtUtc = now
+                    },
+                    cancellationToken);
+            }
+
             await RecordVerificationLogAsync(
                 document.Id,
                 document.OrganizationId,

@@ -3,6 +3,7 @@ using BadgeQuill.Application.Abstractions;
 using BadgeQuill.Application.Common.Security;
 using BadgeQuill.Application.Features.Documents.Dtos;
 using BadgeQuill.Core.Abstractions;
+using BadgeQuill.Core.Constants;
 using BadgeQuill.Core.Exceptions;
 using BadgeQuill.Core.Options;
 using BadgeQuill.Core.Security;
@@ -67,7 +68,8 @@ public sealed class CreateDocumentCommandHandler(
     IDocumentCryptoService cryptoService,
     IIpHashService ipHashService,
     IDateTimeProvider dateTimeProvider,
-    IOptions<BrandOptions> brandOptions)
+    IOptions<BrandOptions> brandOptions,
+    IWebhookEventEnqueuer? webhookEnqueuer = null)
     : IRequestHandler<CreateDocumentCommand, DocumentDetailDto>
 {
     public async Task<DocumentDetailDto> Handle(CreateDocumentCommand request, CancellationToken cancellationToken)
@@ -155,6 +157,24 @@ public sealed class CreateDocumentCommandHandler(
             IpHmac = ipHashService.HashIpAddress(request.ClientIp)
         });
 
+        if (status == DocumentStatus.Issued && webhookEnqueuer is not null)
+        {
+            await webhookEnqueuer.EnqueueEventAsync(
+                orgId,
+                WebhookEventTypes.DocumentIssued,
+                new
+                {
+                    documentId = document.Id,
+                    documentCode = document.DocumentCode,
+                    title = document.Title,
+                    recipientName = document.RecipientName,
+                    category = document.Category.ToString(),
+                    issuedAtUtc = document.IssuedAtUtc,
+                    expiresAtUtc = document.ExpiresAtUtc
+                },
+                cancellationToken);
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return MapDetail(document, null, null, brandOptions.Value);
@@ -205,7 +225,8 @@ public sealed class ApproveDocumentCommandHandler(
     IDocumentCryptoService cryptoService,
     IIpHashService ipHashService,
     IDateTimeProvider dateTimeProvider,
-    IOptions<BrandOptions> brandOptions)
+    IOptions<BrandOptions> brandOptions,
+    IWebhookEventEnqueuer? webhookEnqueuer = null)
     : IRequestHandler<ApproveDocumentCommand, DocumentDetailDto>
 {
     public async Task<DocumentDetailDto> Handle(ApproveDocumentCommand request, CancellationToken cancellationToken)
@@ -254,6 +275,23 @@ public sealed class ApproveDocumentCommandHandler(
             DetailsJson = $$"""{"documentCode":"{{doc.DocumentCode}}"}""",
             IpHmac = ipHashService.HashIpAddress(request.ClientIp)
         });
+
+        if (webhookEnqueuer is not null)
+        {
+            await webhookEnqueuer.EnqueueEventAsync(
+                doc.OrganizationId,
+                WebhookEventTypes.DocumentIssued,
+                new
+                {
+                    documentId = doc.Id,
+                    documentCode = doc.DocumentCode,
+                    title = doc.Title,
+                    recipientName = doc.RecipientName,
+                    issuedAtUtc = doc.IssuedAtUtc,
+                    expiresAtUtc = doc.ExpiresAtUtc
+                },
+                cancellationToken);
+        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -342,7 +380,8 @@ public sealed class RevokeDocumentCommandHandler(
     IDocumentCryptoService cryptoService,
     IIpHashService ipHashService,
     IDateTimeProvider dateTimeProvider,
-    IOptions<BrandOptions> brandOptions)
+    IOptions<BrandOptions> brandOptions,
+    IWebhookEventEnqueuer? webhookEnqueuer = null)
     : IRequestHandler<RevokeDocumentCommand, DocumentDetailDto>
 {
     public async Task<DocumentDetailDto> Handle(RevokeDocumentCommand request, CancellationToken cancellationToken)
@@ -381,6 +420,21 @@ public sealed class RevokeDocumentCommandHandler(
             IpHmac = ipHashService.HashIpAddress(request.ClientIp)
         });
 
+        if (webhookEnqueuer is not null)
+        {
+            await webhookEnqueuer.EnqueueEventAsync(
+                doc.OrganizationId,
+                WebhookEventTypes.DocumentRevoked,
+                new
+                {
+                    documentId = doc.Id,
+                    documentCode = doc.DocumentCode,
+                    revokedAtUtc = doc.RevokedAtUtc,
+                    revocationReason = doc.RevocationReason
+                },
+                cancellationToken);
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return CreateDocumentCommandHandler.MapDetail(doc, doc.RenewedFromDocument?.DocumentCode, null, brandOptions.Value);
@@ -405,7 +459,8 @@ public sealed class RenewDocumentCommandHandler(
     IDocumentCryptoService cryptoService,
     IIpHashService ipHashService,
     IDateTimeProvider dateTimeProvider,
-    IOptions<BrandOptions> brandOptions)
+    IOptions<BrandOptions> brandOptions,
+    IWebhookEventEnqueuer? webhookEnqueuer = null)
     : IRequestHandler<RenewDocumentCommand, DocumentDetailDto>
 {
     public async Task<DocumentDetailDto> Handle(RenewDocumentCommand request, CancellationToken cancellationToken)
@@ -491,6 +546,22 @@ public sealed class RenewDocumentCommandHandler(
             DetailsJson = $$"""{"renewedFromCode":"{{source.DocumentCode}}","newCode":"{{renewed.DocumentCode}}"}""",
             IpHmac = ipHashService.HashIpAddress(request.ClientIp)
         });
+
+        if (status == DocumentStatus.Issued && webhookEnqueuer is not null)
+        {
+            await webhookEnqueuer.EnqueueEventAsync(
+                source.OrganizationId,
+                WebhookEventTypes.DocumentRenewed,
+                new
+                {
+                    renewedFromDocumentId = source.Id,
+                    renewedFromDocumentCode = source.DocumentCode,
+                    newDocumentId = renewed.Id,
+                    newDocumentCode = renewed.DocumentCode,
+                    expiresAtUtc = renewed.ExpiresAtUtc
+                },
+                cancellationToken);
+        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
