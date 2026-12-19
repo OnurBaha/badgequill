@@ -10,6 +10,7 @@ using BadgeQuill.Infrastructure.Security;
 using BadgeQuill.Infrastructure.Storage;
 using BadgeQuill.Infrastructure.Tenancy;
 using BadgeQuill.Infrastructure.Time;
+using BadgeQuill.Infrastructure.Webhooks;
 using BadgeQuill.Infrastructure.Workers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -72,6 +73,20 @@ public static class DependencyInjection
         services.AddOptions<WorkerOptions>()
             .Bind(configuration.GetSection(WorkerOptions.SectionName));
 
+        services.AddOptions<WebhookOptions>()
+            .Bind(configuration.GetSection(WebhookOptions.SectionName));
+
+        var webhookTimeoutSeconds = configuration.GetValue("Webhooks:DispatchTimeoutSeconds", 10);
+        services.AddHttpClient(WebhookDispatcherProcessor.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(webhookTimeoutSeconds > 0 ? webhookTimeoutSeconds : 10);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("BadgeQuill-WebhookDispatcher/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            // Never follow HTTP redirects to prevent 302-based SSRF bypasses
+            AllowAutoRedirect = false
+        });
+
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
@@ -84,14 +99,18 @@ public static class DependencyInjection
         services.AddSingleton<IBrandAssetStorageService, LocalBrandAssetStorageService>();
         services.AddSingleton<IDocumentRenderer, QuestPdfDocumentRenderer>();
         services.AddSingleton<IBatchJobQueue, ChannelBatchJobQueue>();
+        services.AddSingleton<IWebhookUrlValidator, SsrfSafeWebhookUrlValidator>();
 
         services.AddScoped<IEmailService, DevLoggingEmailService>();
         services.AddScoped<IBatchCsvProcessor, BatchCsvProcessor>();
         services.AddScoped<IExpiryReminderProcessor, ExpiryReminderProcessor>();
+        services.AddScoped<IWebhookEventEnqueuer, WebhookEventEnqueuer>();
+        services.AddScoped<IWebhookDispatcherProcessor, WebhookDispatcherProcessor>();
         services.AddScoped<ITenantContext, AnonymousTenantContext>();
 
         services.AddHostedService<BatchProcessingWorker>();
         services.AddHostedService<ExpiryReminderWorker>();
+        services.AddHostedService<WebhookDispatcherWorker>();
 
         return services;
     }

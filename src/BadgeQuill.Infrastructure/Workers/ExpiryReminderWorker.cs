@@ -21,7 +21,8 @@ namespace BadgeQuill.Infrastructure.Workers;
 public sealed class ExpiryReminderProcessor(
     IApplicationDbContext dbContext,
     IEmailService emailService,
-    IDateTimeProvider dateTimeProvider) : IExpiryReminderProcessor
+    IDateTimeProvider dateTimeProvider,
+    IWebhookEventEnqueuer? webhookEnqueuer = null) : IExpiryReminderProcessor
 {
     private static readonly int[] DefaultCadence = [30, 7, 1];
 
@@ -93,6 +94,24 @@ public sealed class ExpiryReminderProcessor(
                 EntityId = doc.Id.ToString(),
                 DetailsJson = $$"""{"documentCode":"{{doc.DocumentCode}}","stage":{{targetStage}},"daysRemaining":{{daysRemaining}}}"""
             });
+
+            if (webhookEnqueuer is not null)
+            {
+                await webhookEnqueuer.EnqueueEventAsync(
+                    doc.OrganizationId,
+                    WebhookEventTypes.DocumentExpiringSoon,
+                    new
+                    {
+                        documentId = doc.Id,
+                        documentCode = doc.DocumentCode,
+                        title = doc.Title,
+                        recipientName = doc.RecipientName,
+                        expiresAtUtc = doc.ExpiresAtUtc,
+                        daysRemaining,
+                        reminderStage = targetStage
+                    },
+                    cancellationToken);
+            }
 
             remindersDispatched++;
         }
