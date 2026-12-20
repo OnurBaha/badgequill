@@ -31,6 +31,7 @@ src/
  └── BadgeQuill.WebAPI          # REST endpoints, auth/tenant middleware, rate limiting, OpenAPI
 tests/
  └── BadgeQuill.Tests           # xUnit schema, security, tenancy, and verification test suite
+frontend/                       # React 19, TypeScript (strict), Vite, Tailwind CSS v4, Radix UI, TanStack Query, TR/EN i18n
 ```
 
 ### Database & Security Design (PostgreSQL 16 + EF Core 10)
@@ -56,6 +57,7 @@ tests/
 ### Prerequisites
 - [.NET 10 Runtime / SDK](https://dotnet.microsoft.com/)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (PostgreSQL 16)
+- [Node.js 22+](https://nodejs.org/) (for the React 19 frontend)
 
 ### Setup
 
@@ -76,10 +78,17 @@ tests/
    ```text
    GET http://localhost:5205/api/health
    ```
-5. Run tests:
+5. Run backend tests:
    ```powershell
    dotnet build BadgeQuill.slnx -c Release
    dotnet test BadgeQuill.slnx -c Release --no-build
+   ```
+6. Run the frontend (`http://localhost:5173`):
+   ```powershell
+   Set-Location frontend
+   Copy-Item .env.example .env
+   npm install
+   npm run dev
    ```
 
 ---
@@ -91,7 +100,8 @@ tests/
 - [x] Dual cryptographic signing (`HMAC-SHA256` + `Ed25519` + W3C Verifiable Credentials), DNS TXT verification, KYB review, public `/verify/{code}` & live embeddable badges
 - [x] QuestPDF + QRCoder PDF/PNG rendering, Maker-Checker approvals, async CSV bulk issuance & automated expiry/renewal reminders
 - [x] External API keys (`X-Api-Key`), analytics overview, SSRF-safe encrypted webhooks with retry outbox & full backend security tests
-- [ ] React 19 + TypeScript + Tailwind CSS v4 frontend (TR/EN, Light/Dark, Template Studio, Public Verification & QR Scanner)
+- [x] React 19 + TypeScript + Tailwind CSS v4 frontend foundation (TR/EN i18n, Light/Obsidian Dark theme, Auth & AppShell, Camera QR Scanner, Flagship `/verify/:code` & live Dashboard)
+- [ ] Workspace portals (Interactive Template Studio, Documents & Approval Queue, CSV Bulk Wizard, Trust Center, Integrations & SuperAdmin KYB UI)
 
 ---
 
