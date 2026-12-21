@@ -1,24 +1,68 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Clock, ExternalLink, RefreshCw, ShieldAlert } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import {
+  AlertTriangle,
+  ArrowRight,
+  Clock,
+  ExternalLink,
+  Loader2,
+  RefreshCw,
+  RotateCw,
+  ShieldAlert,
+} from 'lucide-react'
+import { toast } from 'sonner'
 import { useAuth } from '@/auth/AuthContext'
 import { useI18n } from '@/i18n/I18nContext'
-import { apiRequest } from '@/lib/api'
-import { formatDate, formatDateTime } from '@/lib/utils'
+import { useTheme } from '@/theme/ThemeContext'
+import { ApiError, apiRequest } from '@/lib/api'
+import { formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { AnalyticsOverviewDto } from '@/types/api'
+import type { AnalyticsOverviewDto, DocumentDetailDto } from '@/types/api'
 
 export function DashboardPage() {
   const { user } = useAuth()
   const { t, locale } = useI18n()
+  const { theme } = useTheme()
+  const queryClient = useQueryClient()
+  const [renewingId, setRenewingId] = useState<string | null>(null)
+
   const isOrgMember = Boolean(user?.organizationId)
+  const canRenew = user?.role === 'OrgAdmin' || user?.role === 'Approver' || user?.role === 'Issuer'
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['analytics', 'overview'],
     queryFn: () => apiRequest<AnalyticsOverviewDto>('/api/analytics/overview?trendDays=30'),
     enabled: isOrgMember,
+  })
+
+  const renewMutation = useMutation({
+    mutationFn: (documentId: string) =>
+      apiRequest<DocumentDetailDto>(`/api/documents/${documentId}/renew`, {
+        method: 'POST',
+        body: {},
+      }),
+    onMutate: (documentId) => setRenewingId(documentId),
+    onSuccess: (renewed) => {
+      toast.success(t('dashboard.renewSuccess', { code: renewed.documentCode }))
+      void queryClient.invalidateQueries({ queryKey: ['analytics', 'overview'] })
+      void queryClient.invalidateQueries({ queryKey: ['documents'] })
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : t('dashboard.errorLoad'))
+    },
+    onSettled: () => setRenewingId(null),
   })
 
   if (!isOrgMember) {
@@ -42,6 +86,16 @@ export function DashboardPage() {
     )
   }
 
+  const gridStroke = theme === 'dark' ? '#1e293b' : '#e2e8f0'
+  const axisTickColor = theme === 'dark' ? '#94a3b8' : '#64748b'
+  const tooltipBg = theme === 'dark' ? '#111622' : '#ffffff'
+  const tooltipBorder = theme === 'dark' ? '#1e293b' : '#e2e8f0'
+
+  const categoryEntries = data ? Object.entries(data.categoryBreakdown) : []
+  const hasTrendActivity = data
+    ? data.dailyScanTrend.some((p) => p.humanScans > 0 || p.botScans > 0)
+    : false
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -49,10 +103,18 @@ export function DashboardPage() {
           <h1 className="text-xl font-semibold tracking-tight">{t('dashboard.title')}</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">{t('dashboard.subtitle')}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void refetch()}>
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>{t('common.retry')}</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/documents">
+              <span>{t('dashboard.viewAllDocuments')}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>{t('common.retry')}</span>
+          </Button>
+        </div>
       </div>
 
       {isLoading && (
@@ -62,7 +124,8 @@ export function DashboardPage() {
               <Skeleton key={idx} className="h-20 w-full" />
             ))}
           </div>
-          <Skeleton className="h-56 w-full" />
+          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-48 w-full" />
         </div>
       )}
 
@@ -97,8 +160,124 @@ export function DashboardPage() {
             ))}
           </div>
 
+          {/* Recharts Daily Verification Traffic + Category Breakdown */}
+          <div className="grid gap-8 lg:grid-cols-12">
+            <section className="space-y-4 lg:col-span-8">
+              <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
+                <div>
+                  <h2 className="text-sm font-semibold">{t('dashboard.trendTitle')}</h2>
+                  <p className="text-xs text-[var(--text-muted)]">{t('dashboard.trendSubtitle')}</p>
+                </div>
+                <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                    {t('dashboard.trendHuman')}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-slate-400" />
+                    {t('dashboard.trendBot')}
+                  </span>
+                </div>
+              </div>
+
+              {!hasTrendActivity ? (
+                <div className="flex h-56 items-center justify-center rounded-lg border border-dashed border-[var(--border-hairline)] text-sm text-[var(--text-muted)]">
+                  {t('dashboard.trendEmpty')}
+                </div>
+              ) : (
+                <div className="h-60 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={data.dailyScanTrend} margin={{ top: 6, right: 8, left: -20, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="humanScansFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.28} />
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="botScansFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#94a3b8" stopOpacity={0.22} />
+                          <stop offset="95%" stopColor="#94a3b8" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fontSize: 11, fill: axisTickColor }}
+                        tickFormatter={(val: string) => val.slice(5)}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fontSize: 11, fill: axisTickColor }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: tooltipBg,
+                          border: `1px solid ${tooltipBorder}`,
+                          borderRadius: '6px',
+                          fontSize: '12px',
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="humanScans"
+                        name={t('dashboard.trendHuman')}
+                        stroke="#10b981"
+                        strokeWidth={2}
+                        fill="url(#humanScansFill)"
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="botScans"
+                        name={t('dashboard.trendBot')}
+                        stroke="#94a3b8"
+                        strokeWidth={1.5}
+                        fill="url(#botScansFill)"
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </section>
+
+            {/* Category Breakdown */}
+            <section className="space-y-4 lg:col-span-4">
+              <div className="border-b border-[var(--border-hairline)] pb-2.5">
+                <h2 className="text-sm font-semibold">{t('dashboard.categoryTitle')}</h2>
+              </div>
+              <div className="space-y-3">
+                {(['Certificate', 'HrDocument', 'Authorization', 'WarrantyService'] as const).map((cat) => {
+                  const count = data.categoryBreakdown[cat] ?? 0
+                  const total = Math.max(data.kpis.totalDocuments, 1)
+                  const pct = Math.round((count / total) * 100)
+                  return (
+                    <div key={cat} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-[var(--text-secondary)]">{t(`verify.categories.${cat}`)}</span>
+                        <span className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
+                          {count} <span className="text-[var(--text-muted)]">({pct}%)</span>
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                        <div
+                          className="h-full rounded-full bg-slate-900 dark:bg-slate-200"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+                {categoryEntries.length === 0 && (
+                  <p className="text-xs text-[var(--text-muted)]">{t('dashboard.topVerifiedEmpty')}</p>
+                )}
+              </div>
+            </section>
+          </div>
+
           <div className="grid gap-8 lg:grid-cols-2">
-            {/* Expiring Soon */}
+            {/* Expiring Soon + 1-Click Renew */}
             <section className="space-y-3">
               <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-2.5">
                 <h2 className="flex items-center gap-2 text-sm font-semibold">
@@ -126,6 +305,22 @@ export function DashboardPage() {
                         <Badge variant="amber" className="tabular-nums">
                           {t('dashboard.daysLeft', { days: doc.daysRemaining })}
                         </Badge>
+                        {canRenew && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={renewingId === doc.documentId}
+                            onClick={() => renewMutation.mutate(doc.documentId)}
+                          >
+                            {renewingId === doc.documentId ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <RotateCw className="h-3.5 w-3.5" />
+                            )}
+                            <span>{t('dashboard.quickRenew')}</span>
+                          </Button>
+                        )}
                         <Link
                           to={`/verify/${doc.documentCode}`}
                           className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -197,10 +392,6 @@ export function DashboardPage() {
               </div>
             )}
           </section>
-
-          <p className="text-xs text-[var(--text-muted)] tabular-nums">
-            {formatDate(new Date().toISOString(), locale)}
-          </p>
         </>
       )}
     </div>
