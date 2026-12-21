@@ -101,7 +101,7 @@ frontend/                       # React 19, TypeScript (strict), Vite, Tailwind 
 - [x] QuestPDF + QRCoder PDF/PNG rendering, Maker-Checker approvals, async CSV bulk issuance & automated expiry/renewal reminders
 - [x] External API keys (`X-Api-Key`), analytics overview, SSRF-safe encrypted webhooks with retry outbox & full backend security tests
 - [x] React 19 + TypeScript + Tailwind CSS v4 frontend foundation (TR/EN i18n, Light/Obsidian Dark theme, Auth & AppShell, Camera QR Scanner, Flagship `/verify/:code` & live Dashboard)
-- [ ] Workspace portals (Interactive Template Studio, Documents & Approval Queue, CSV Bulk Wizard, Trust Center, Integrations & SuperAdmin KYB UI)
+- [x] Workspace portals (Interactive drag-and-drop A4 Template Studio, Documents & Maker-Checker Approval Queue, Async CSV Bulk Wizard, Recharts Analytics, Trust Center DNS/OTP/KYB, Integrations Portal, Settings & SuperAdmin KYB UI)
 
 ---
 
