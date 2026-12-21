@@ -147,3 +147,102 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   return (await response.json()) as T
 }
+
+export interface DownloadedBlobResult {
+  blob: Blob
+  fileName: string
+  contentType: string
+}
+
+function parseFileNameFromContentDisposition(header: string | null, fallback: string): string {
+  if (!header) return fallback
+  const utf8Match = /filename\*=UTF-8''([^;\n]+)/i.exec(header)
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1])
+    } catch {
+      // fall through
+    }
+  }
+  const simpleMatch = /filename="?([^";\n]+)"?/i.exec(header)
+  return simpleMatch?.[1] || fallback
+}
+
+export async function apiDownloadBlob(
+  path: string,
+  options: {
+    method?: 'GET' | 'POST'
+    body?: unknown
+    fallbackFileName?: string
+  } = {},
+): Promise<DownloadedBlobResult> {
+  const { method = 'GET', body, fallbackFileName = 'download' } = options
+  const url = `${brandConfig.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`
+
+  const execute = async (overrideToken?: string | null): Promise<Response> => {
+    const headers = new Headers()
+    if (body !== undefined) {
+      headers.set('Content-Type', 'application/json')
+    }
+    const token = overrideToken !== undefined ? overrideToken : tokenStorage.getAccessToken()
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`)
+    }
+
+    return fetch(url, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  }
+
+  let response = await execute()
+
+  if (response.status === 401 && tokenStorage.getRefreshToken()) {
+    const newToken = await refreshAccessToken()
+    if (newToken) {
+      response = await execute(newToken)
+    }
+  }
+
+  if (!response.ok) {
+    let problem: ProblemDetailsResponse | null = null
+    try {
+      problem = (await response.json()) as ProblemDetailsResponse
+    } catch {
+      problem = null
+    }
+    throw new ApiError(
+      response.status,
+      problem?.detail || problem?.title || `HTTP ${response.status}`,
+      problem?.code || 'api_error',
+      problem?.errors,
+    )
+  }
+
+  const blob = await response.blob()
+  const fileName = parseFileNameFromContentDisposition(
+    response.headers.get('Content-Disposition'),
+    fallbackFileName,
+  )
+  const contentType = response.headers.get('Content-Type') || blob.type || 'application/octet-stream'
+
+  return { blob, fileName, contentType }
+}
+
+export function triggerBlobDownload(blob: Blob, fileName: string): void {
+  const objectUrl = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = objectUrl
+  anchor.download = fileName
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000)
+}
+
+export function openBlobInNewTab(blob: Blob): void {
+  const objectUrl = URL.createObjectURL(blob)
+  window.open(objectUrl, '_blank', 'noopener,noreferrer')
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000)
+}

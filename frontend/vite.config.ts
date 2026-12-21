@@ -28,6 +28,7 @@ export default defineConfig({
           ],
           forms: ['react-hook-form', '@hookform/resolvers', 'zod'],
           qr: ['jsqr'],
+          charts: ['recharts'],
         },
       },
     },

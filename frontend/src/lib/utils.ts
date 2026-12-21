@@ -89,3 +89,38 @@ export function buildLinkedInAddToProfileUrl(params: {
 
   return `https://www.linkedin.com/profile/add?${query.toString()}`
 }
+
+export function validateTurkishVkn(raw: string): boolean {
+  const vkn = raw.trim()
+  if (!/^\d{10}$/.test(vkn)) {
+    return false
+  }
+
+  const digits = Array.from(vkn, (ch) => Number(ch))
+  let sum = 0
+  for (let i = 0; i < 9; i++) {
+    const d = digits[i] ?? 0
+    const tmp = (d + (9 - i)) % 10
+    const weighted = tmp === 9 ? 9 : (tmp * (2 ** (9 - i))) % 9
+    sum += weighted
+  }
+  const checkDigit = (10 - (sum % 10)) % 10
+  return checkDigit === digits[9]
+}
+
+export function parseJsonSafe<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
+}
+
+export function toUtcIsoFromDateInput(dateValue: string): string | undefined {
+  const trimmed = dateValue.trim()
+  if (!trimmed) return undefined
+  const parsed = new Date(`${trimmed}T23:59:59.000Z`)
+  if (Number.isNaN(parsed.getTime())) return undefined
+  return parsed.toISOString()
+}
