@@ -382,5 +382,12 @@ public sealed class DocumentWorkflowBatchAndRenewalTests
             Dispatched.Add((toEmail, documentCode, daysRemaining));
             return Task.CompletedTask;
         }
+
+        public Task SendWalletOtpEmailAsync(
+            string toEmail,
+            string otpCode,
+            int expiresInMinutes,
+            CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
     }
 }

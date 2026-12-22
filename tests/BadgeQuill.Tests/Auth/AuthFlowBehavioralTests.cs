@@ -288,5 +288,12 @@ public sealed class AuthFlowBehavioralTests
             int daysRemaining,
             CancellationToken cancellationToken = default)
             => Task.CompletedTask;
+
+        public Task SendWalletOtpEmailAsync(
+            string toEmail,
+            string otpCode,
+            int expiresInMinutes,
+            CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
     }
 }

@@ -54,7 +54,10 @@ public sealed class PostgreSqlSchemaModelTests
             "WebhookDeliveries",
             "AuditLogs",
             "RefreshTokens",
-            "EmailVerificationOtps"
+            "EmailVerificationOtps",
+            "RecipientWalletProfiles",
+            "RecipientWalletOtps",
+            "FraudReports"
         ];
 
         Assert.Equal(expectedTables.Length, tableNames.Count);
