@@ -19,7 +19,8 @@ coverage*.xml
 *.key
 
 # Local uploaded/private runtime storage
-storage/
+/storage/
+/src/BadgeQuill.WebAPI/storage/
 src/**/wwwroot/uploads/
 
 # Node / Frontend (React + Vite)

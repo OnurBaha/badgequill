@@ -9,7 +9,8 @@
 **/TestResults/
 **/appsettings.Development.json
 **/appsettings.Local.json
-storage/
+/storage/
+/src/BadgeQuill.WebAPI/storage/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
