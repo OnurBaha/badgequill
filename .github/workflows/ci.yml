@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: .NET 10 Build & xUnit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore BadgeQuill.slnx
+
+      - name: Build Release (TreatWarningsAsErrors)
+        run: dotnet build BadgeQuill.slnx -c Release --no-restore
+
+      - name: Run xUnit test suite
+        run: dotnet test BadgeQuill.slnx -c Release --no-build --verbosity normal
+
+  frontend:
+    name: React 19 TypeScript & Vite Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify TR/EN i18n dictionary parity
+        run: |
+          node -e '
+            const tr = require("./src/i18n/tr.json");
+            const en = require("./src/i18n/en.json");
+            const flatten = (obj, p = "") => Object.entries(obj).flatMap(([k, v]) =>
+              v && typeof v === "object" ? flatten(v, p ? `${p}.${k}` : k) : [p ? `${p}.${k}` : k]
+            );
+            const trKeys = new Set(flatten(tr));
+            const enKeys = new Set(flatten(en));
+            const missingEn = [...trKeys].filter((k) => !enKeys.has(k));
+            const missingTr = [...enKeys].filter((k) => !trKeys.has(k));
+            if (missingEn.length || missingTr.length) {
+              console.error("i18n mismatch", { missingEn, missingTr });
+              process.exit(1);
+            }
+            console.log(`i18n parity verified: ${trKeys.size} keys in TR and EN.`);
+          '
+
+      - name: TypeScript strict check & production Vite build
+        run: npm run build
+
+      - name: Dependency vulnerability audit (high+)
+        run: npm audit --audit-level=high
