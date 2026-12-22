@@ -69,4 +69,47 @@ public sealed class JwtTokenService : IJwtTokenService
 
         return new AccessTokenResult(serialized, expiresAtUtc, jwtId);
     }
+
+    public AccessTokenResult CreateWalletAccessToken(RecipientWalletProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+
+        if (string.IsNullOrWhiteSpace(_options.SigningKey) || Encoding.UTF8.GetByteCount(_options.SigningKey) < 32)
+        {
+            throw new InvalidOperationException("Jwt:SigningKey must be configured and at least 32 bytes (256 bits).");
+        }
+
+        var now = _dateTimeProvider.UtcNow;
+        var expiresAtUtc = now.AddMinutes(60);
+        var jwtId = Guid.CreateVersion7().ToString("N");
+
+        var claims = new List<Claim>
+        {
+            new(CustomClaimTypes.UserId, profile.Id.ToString()),
+            new(CustomClaimTypes.Email, profile.Email),
+            new(CustomClaimTypes.WalletEmail, profile.NormalizedEmail),
+            new(CustomClaimTypes.FullName, profile.DisplayName),
+            new(CustomClaimTypes.Role, WalletAuthDefaults.RoleValue),
+            new(CustomClaimTypes.TokenType, WalletAuthDefaults.TokenTypeValue),
+            new(CustomClaimTypes.JwtId, jwtId)
+        };
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SigningKey));
+        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Subject = new ClaimsIdentity(claims),
+            Issuer = _options.Issuer,
+            Audience = _options.Audience,
+            NotBefore = now,
+            IssuedAt = now,
+            Expires = expiresAtUtc,
+            SigningCredentials = credentials
+        };
+
+        var handler = new JwtSecurityTokenHandler();
+        var securityToken = handler.CreateToken(descriptor);
+        return new AccessTokenResult(handler.WriteToken(securityToken), expiresAtUtc, jwtId);
+    }
 }

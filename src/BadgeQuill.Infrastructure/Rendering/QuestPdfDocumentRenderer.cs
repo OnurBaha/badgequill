@@ -120,6 +120,7 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
 
         private void ComposeModernMinimal(IContainer container, string accentHex, IReadOnlyList<(string Key, string Value)> metadata)
         {
+            var bilingual = ParseBilingualConfig(model.LayoutConfigJson);
             container.Border(1).BorderColor("#E2E8F0").Row(row =>
             {
                 row.ConstantItem(8).Background(accentHex);
@@ -157,7 +158,13 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
 
                     col.Item().Text(model.Title).FontSize(22).Bold().FontColor("#0F172A");
 
-                    col.Item().PaddingTop(6).Text("Issued to").FontSize(9).FontColor("#64748B");
+                    if (bilingual.Enabled && !string.IsNullOrWhiteSpace(bilingual.SecondaryTitle))
+                    {
+                        col.Item().Text(bilingual.SecondaryTitle).FontSize(13).Italic().FontColor("#475569");
+                    }
+
+                    col.Item().PaddingTop(6).Text(bilingual.Enabled ? "Issued to / Verilen Kişi" : "Issued to")
+                        .FontSize(9).FontColor("#64748B");
                     col.Item().Text(model.RecipientName).FontSize(26).Bold().FontColor("#0F172A");
 
                     // Metadata strip
@@ -172,7 +179,7 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
                         dates.Spacing(28);
                         dates.AutoItem().Column(d =>
                         {
-                            d.Item().Text("ISSUED DATE").FontSize(8).Bold().FontColor("#64748B");
+                            d.Item().Text(bilingual.Enabled ? "ISSUED DATE / DÜZENLEME" : "ISSUED DATE").FontSize(8).Bold().FontColor("#64748B");
                             d.Item().Text(model.IssuedAtUtc.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)).FontSize(10).SemiBold();
                         });
 
@@ -180,14 +187,14 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
                         {
                             dates.AutoItem().Column(d =>
                             {
-                                d.Item().Text("VALID UNTIL").FontSize(8).Bold().FontColor("#64748B");
+                                d.Item().Text(bilingual.Enabled ? "VALID UNTIL / GEÇERLİLİK" : "VALID UNTIL").FontSize(8).Bold().FontColor("#64748B");
                                 d.Item().Text(model.ExpiresAtUtc.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)).FontSize(10).SemiBold();
                             });
                         }
 
                         dates.AutoItem().Column(d =>
                         {
-                            d.Item().Text("CREDENTIAL CODE").FontSize(8).Bold().FontColor("#64748B");
+                            d.Item().Text(bilingual.Enabled ? "CREDENTIAL CODE / BELGE KODU" : "CREDENTIAL CODE").FontSize(8).Bold().FontColor("#64748B");
                             d.Item().Text(model.DocumentCode).FontSize(10).Bold().FontColor(accentHex);
                         });
                     });
@@ -203,6 +210,7 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
 
         private void ComposeClassicAcademic(IContainer container, string accentHex, IReadOnlyList<(string Key, string Value)> metadata)
         {
+            var bilingual = ParseBilingualConfig(model.LayoutConfigJson);
             container.Border(2).BorderColor(accentHex).Padding(5)
                 .Border(0.75f).BorderColor("#CBD5E1").Padding(24).Column(col =>
                 {
@@ -233,7 +241,14 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
                     col.Item().AlignCenter().Text(model.Title)
                         .FontFamily(Fonts.TimesNewRoman).FontSize(24).Bold().FontColor("#0F172A");
 
-                    col.Item().AlignCenter().PaddingTop(6).Text("This certifies that")
+                    if (bilingual.Enabled && !string.IsNullOrWhiteSpace(bilingual.SecondaryTitle))
+                    {
+                        col.Item().AlignCenter().Text(bilingual.SecondaryTitle)
+                            .FontFamily(Fonts.TimesNewRoman).Italic().FontSize(13).FontColor("#475569");
+                    }
+
+                    col.Item().AlignCenter().PaddingTop(6)
+                        .Text(bilingual.Enabled ? "This certifies that / Bu belge aşağıda adı geçen kişinin" : "This certifies that")
                         .FontFamily(Fonts.TimesNewRoman).Italic().FontSize(11).FontColor("#475569");
 
                     col.Item().AlignCenter().Text(model.RecipientName)
@@ -255,6 +270,7 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
 
         private void ComposeCorporateAuth(IContainer container, string accentHex, IReadOnlyList<(string Key, string Value)> metadata)
         {
+            var bilingual = ParseBilingualConfig(model.LayoutConfigJson);
             container.Border(1.5f).BorderColor(accentHex).Column(outer =>
             {
                 // Top institutional banner
@@ -285,8 +301,15 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
                     {
                         r.RelativeItem().Column(c =>
                         {
-                            c.Item().Text("OFFICIAL AUTHORIZATION / ACCREDITATION").FontSize(9).Bold().FontColor(accentHex);
+                            c.Item().Text(bilingual.Enabled
+                                    ? "OFFICIAL AUTHORIZATION / RESMİ YETKİ BELGESİ"
+                                    : "OFFICIAL AUTHORIZATION / ACCREDITATION")
+                                .FontSize(9).Bold().FontColor(accentHex);
                             c.Item().Text(model.Title).FontSize(20).Bold().FontColor("#0F172A");
+                            if (bilingual.Enabled && !string.IsNullOrWhiteSpace(bilingual.SecondaryTitle))
+                            {
+                                c.Item().Text(bilingual.SecondaryTitle).FontSize(11).Italic().FontColor("#475569");
+                            }
                         });
                         r.AutoItem().Element(b => ComposeTrustPill(b, accentHex));
                     });
@@ -313,6 +336,7 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
 
         private void ComposeHrLetterhead(IContainer container, string accentHex, IReadOnlyList<(string Key, string Value)> metadata)
         {
+            var bilingual = ParseBilingualConfig(model.LayoutConfigJson);
             container.Border(0.75f).BorderColor("#CBD5E1").Padding(28).Column(col =>
             {
                 col.Spacing(14);
@@ -350,9 +374,14 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
                 col.Item().LineHorizontal(1.5f).LineColor(accentHex);
 
                 col.Item().PaddingTop(8).Text(model.Title).FontSize(18).Bold().FontColor("#0F172A");
+                if (bilingual.Enabled && !string.IsNullOrWhiteSpace(bilingual.SecondaryTitle))
+                {
+                    col.Item().Text(bilingual.SecondaryTitle).FontSize(12).Italic().FontColor("#475569");
+                }
 
-                col.Item().Text(
-                    $"This official document confirms that {model.RecipientName} has fulfilled all requirements associated with \"{model.Title}\" as recorded by {model.OrganizationName}.")
+                col.Item().Text(bilingual.Enabled
+                        ? $"This official document confirms that {model.RecipientName} has fulfilled all requirements associated with \"{model.Title}\" ({model.OrganizationName}). / İşbu resmi belge, {model.RecipientName} adına \"{model.Title}\" gerekliliklerinin tamamlandığını teyit eder."
+                        : $"This official document confirms that {model.RecipientName} has fulfilled all requirements associated with \"{model.Title}\" as recorded by {model.OrganizationName}.")
                     .FontSize(11).LineHeight(1.45f).FontColor("#1E293B");
 
                 // Formal detail table
@@ -762,6 +791,33 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
 
             return new string(chars.ToArray());
         }
+
+        private static BilingualLayoutConfig ParseBilingualConfig(string? layoutConfigJson)
+        {
+            if (string.IsNullOrWhiteSpace(layoutConfigJson))
+            {
+                return new BilingualLayoutConfig(false, null);
+            }
+
+            try
+            {
+                using var doc = JsonDocument.Parse(layoutConfigJson);
+                var enabled = doc.RootElement.TryGetProperty("bilingual", out var b)
+                    && b.ValueKind == JsonValueKind.True;
+                var secondaryTitle = doc.RootElement.TryGetProperty("secondaryTitle", out var st)
+                    && st.ValueKind == JsonValueKind.String
+                    ? st.GetString()
+                    : null;
+
+                return new BilingualLayoutConfig(enabled, secondaryTitle);
+            }
+            catch
+            {
+                return new BilingualLayoutConfig(false, null);
+            }
+        }
+
+        private sealed record BilingualLayoutConfig(bool Enabled, string? SecondaryTitle);
 
         private sealed record OverlayFieldConfig(
             string Token,

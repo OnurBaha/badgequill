@@ -1,3 +1,4 @@
+using BadgeQuill.Application.Features.FraudReports;
 using BadgeQuill.Application.Features.Organizations.Commands;
 using BadgeQuill.Application.Features.Organizations.Dtos;
 using BadgeQuill.Application.Features.Organizations.Queries;
@@ -229,8 +230,44 @@ public sealed class OrganizationController(ISender sender) : ControllerBase
         return NoContent();
     }
 
+    [HttpGet("fraud-reports")]
+    [ProducesResponseType<IReadOnlyList<FraudReportDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<FraudReportDto>>> GetFraudReportsAsync(
+        [FromQuery] FraudReportStatus? status = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 25,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(new GetFraudReportsQuery(status, page, pageSize), cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("fraud-reports/{id:guid}/resolve")]
+    [ProducesResponseType<FraudReportDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<FraudReportDto>> ResolveFraudReportAsync(
+        Guid id,
+        [FromBody] ResolveFraudReportRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new ResolveFraudReportCommand(id, request.NewStatus, request.ResolutionNote, GetClientIp()),
+            cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("security-alerts")]
+    [ProducesResponseType<SecurityAlertsOverviewDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<SecurityAlertsOverviewDto>> GetSecurityAlertsAsync(
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetSecurityAlertsQuery(), cancellationToken);
+        return Ok(result);
+    }
+
     private string? GetClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString();
 }
+
+public sealed record ResolveFraudReportRequest(FraudReportStatus NewStatus, string? ResolutionNote);
 
 public sealed record SignerMutationRequest(string FullName, string Title, bool IsDefault);
 

@@ -87,6 +87,13 @@ builder.Services.AddAuthorizationBuilder()
         policy.AddAuthenticationSchemes(ApiKeyAuthenticationDefaults.Scheme);
         policy.RequireAuthenticatedUser();
         policy.RequireClaim(ApiKeyAuthenticationDefaults.ScopeClaimType, ApiKeyScopes.DocumentsWrite);
+    })
+    .AddPolicy(WalletAuthDefaults.PolicyName, policy =>
+    {
+        policy.AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme);
+        policy.RequireAuthenticatedUser();
+        policy.RequireClaim(CustomClaimTypes.TokenType, WalletAuthDefaults.TokenTypeValue);
+        policy.RequireClaim(CustomClaimTypes.WalletEmail);
     });
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()

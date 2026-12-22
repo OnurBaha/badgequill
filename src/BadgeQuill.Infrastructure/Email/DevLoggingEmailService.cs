@@ -61,4 +61,20 @@ public sealed class DevLoggingEmailService : IEmailService
 
         return Task.CompletedTask;
     }
+
+    public Task SendWalletOtpEmailAsync(
+        string toEmail,
+        string otpCode,
+        int expiresInMinutes,
+        CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation(
+            "[{Brand}] Recipient wallet sign-in OTP dispatched to {Email}: {OtpCode} (expires in {ExpiresInMinutes}m)",
+            _brandOptions.BrandName,
+            toEmail,
+            otpCode,
+            expiresInMinutes);
+
+        return Task.CompletedTask;
+    }
 }

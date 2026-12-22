@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using BadgeQuill.Application.Features.Directory;
 using BadgeQuill.Application.Features.Documents.Queries;
+using BadgeQuill.Application.Features.FraudReports;
 using BadgeQuill.Application.Features.PublicVerification.Dtos;
 using BadgeQuill.Application.Features.PublicVerification.Queries;
 using BadgeQuill.Core.Options;
@@ -204,6 +206,57 @@ public sealed class PublicVerificationController(
         return Content(html, "text/html", Encoding.UTF8);
     }
 
+    [HttpPost("verify/bulk")]
+    [ProducesResponseType<BulkVerificationResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<BulkVerificationResponse>> BulkVerifyAsync(
+        [FromBody] BulkVerifyRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new BulkVerifyDocumentsQuery(request.Codes ?? []), cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("directory/{orgSlug}")]
+    [ProducesResponseType<PublicDirectoryResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PublicDirectoryResponse>> GetPublicDirectoryAsync(
+        string orgSlug,
+        [FromQuery] string? search = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(
+            new GetPublicOrganizationDirectoryQuery(orgSlug, search, page, pageSize),
+            cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("fraud-reports")]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
+    [ProducesResponseType<FraudReportDto>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<FraudReportDto>> SubmitFraudReportAsync(
+        [FromBody] SubmitFraudReportRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new SubmitFraudReportCommand(
+                request.AttemptedCode,
+                request.ReasonCategory,
+                request.Details,
+                request.ReporterEmail,
+                GetClientIp()),
+            cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, result);
+    }
+
     private string GetBaseApiUrl() => $"{Request.Scheme}://{Request.Host}";
     private string? GetClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString();
 }
+
+public sealed record BulkVerifyRequest(string[]? Codes);
+
+public sealed record SubmitFraudReportRequest(
+    string AttemptedCode,
+    string ReasonCategory,
+    string Details,
+    string? ReporterEmail);
