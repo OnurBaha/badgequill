@@ -43,6 +43,9 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<EmailVerificationOtp> EmailVerificationOtps => Set<EmailVerificationOtp>();
+    public DbSet<RecipientWalletProfile> RecipientWalletProfiles => Set<RecipientWalletProfile>();
+    public DbSet<RecipientWalletOtp> RecipientWalletOtps => Set<RecipientWalletOtp>();
+    public DbSet<FraudReport> FraudReports => Set<FraudReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -141,6 +144,11 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
                 e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
 
         modelBuilder.Entity<EmailVerificationOtp>()
+            .HasQueryFilter(
+                QueryFilterNames.Tenant,
+                e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
+
+        modelBuilder.Entity<FraudReport>()
             .HasQueryFilter(
                 QueryFilterNames.Tenant,
                 e => IsPlatformAdmin || (CurrentOrganizationId != null && e.OrganizationId == CurrentOrganizationId));
@@ -250,6 +258,45 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
                 if (otp.InvalidatedAtUtc.HasValue)
                 {
                     otp.InvalidatedAtUtc = DateTimePrecision.TruncateToMicroseconds(otp.InvalidatedAtUtc.Value);
+                }
+
+                break;
+
+            case RecipientWalletProfile profile:
+                profile.Email = TextNormalizer.NormalizeUnicode(profile.Email);
+                profile.NormalizedEmail = TextNormalizer.NormalizeEmail(profile.Email);
+                profile.PublicSlug = TextNormalizer.NormalizeSlug(profile.PublicSlug);
+                profile.DisplayName = TextNormalizer.NormalizeUnicode(profile.DisplayName);
+                if (!string.IsNullOrWhiteSpace(profile.Headline))
+                {
+                    profile.Headline = TextNormalizer.NormalizeUnicode(profile.Headline);
+                }
+
+                break;
+
+            case RecipientWalletOtp walletOtp:
+                walletOtp.Email = TextNormalizer.NormalizeUnicode(walletOtp.Email);
+                walletOtp.NormalizedEmail = TextNormalizer.NormalizeEmail(walletOtp.Email);
+                walletOtp.ExpiresAtUtc = DateTimePrecision.TruncateToMicroseconds(walletOtp.ExpiresAtUtc);
+                if (walletOtp.ConsumedAtUtc.HasValue)
+                {
+                    walletOtp.ConsumedAtUtc = DateTimePrecision.TruncateToMicroseconds(walletOtp.ConsumedAtUtc.Value);
+                }
+
+                if (walletOtp.InvalidatedAtUtc.HasValue)
+                {
+                    walletOtp.InvalidatedAtUtc = DateTimePrecision.TruncateToMicroseconds(walletOtp.InvalidatedAtUtc.Value);
+                }
+
+                break;
+
+            case FraudReport report:
+                report.AttemptedCode = report.AttemptedCode.Trim().ToUpperInvariant();
+                report.ReasonCategory = TextNormalizer.NormalizeUnicode(report.ReasonCategory);
+                report.Details = TextNormalizer.NormalizeUnicode(report.Details);
+                if (report.ReviewedAtUtc.HasValue)
+                {
+                    report.ReviewedAtUtc = DateTimePrecision.TruncateToMicroseconds(report.ReviewedAtUtc.Value);
                 }
 
                 break;

@@ -7,4 +7,5 @@ public sealed record AccessTokenResult(string Token, DateTime ExpiresAtUtc, stri
 public interface IJwtTokenService
 {
     AccessTokenResult CreateAccessToken(User user);
+    AccessTokenResult CreateWalletAccessToken(RecipientWalletProfile profile);
 }

@@ -18,4 +18,10 @@ public interface IEmailService
         DateTime expiresAtUtc,
         int daysRemaining,
         CancellationToken cancellationToken = default);
+
+    Task SendWalletOtpEmailAsync(
+        string toEmail,
+        string otpCode,
+        int expiresInMinutes,
+        CancellationToken cancellationToken = default);
 }

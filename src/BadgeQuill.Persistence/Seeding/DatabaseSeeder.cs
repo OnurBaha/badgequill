@@ -346,6 +346,23 @@ public sealed class DatabaseSeeder
             MetadataJson = """{"dealerCode":"MRM-042","region":"İstanbul Anadolu"}"""
         };
 
+        var docActiveDealer = new IssuedDocument
+        {
+            OrganizationId = orgAcademy.Id,
+            TemplateVersionId = verDealer.Id,
+            CreatedByUserId = academyAdmin.Id,
+            ApprovedByUserId = academyApprover.Id,
+            DocumentCode = $"{prefix}-{year}-D4A7M9P3",
+            Category = DocumentCategory.Authorization,
+            Title = "Ege Bölgesi Yetkili Uygulama & Eğitim Merkezi",
+            RecipientName = "Ege Profesyonel Akademi Ltd. Şti.",
+            RecipientEmail = "iletisim@egeakademi.example.com",
+            IssuedAtUtc = now.AddDays(-20),
+            ExpiresAtUtc = now.AddDays(710),
+            Status = DocumentStatus.Issued,
+            MetadataJson = """{"dealerCode":"EGE-018","region":"İzmir","city":"İzmir"}"""
+        };
+
         var docOrg2Calibration = new IssuedDocument
         {
             OrganizationId = orgCalibration.Id,
@@ -368,6 +385,7 @@ public sealed class DatabaseSeeder
         _cryptoService.SignIssuedDocument(docOldOhs, orgAcademy);
         _cryptoService.SignIssuedDocument(docRenewedOhs, orgAcademy);
         _cryptoService.SignIssuedDocument(docRevokedDealer, orgAcademy);
+        _cryptoService.SignIssuedDocument(docActiveDealer, orgAcademy);
         _cryptoService.SignIssuedDocument(docOrg2Calibration, orgCalibration);
 
         _dbContext.IssuedDocuments.AddRange(
@@ -376,7 +394,18 @@ public sealed class DatabaseSeeder
             docRenewedOhs,
             docPending,
             docRevokedDealer,
+            docActiveDealer,
             docOrg2Calibration);
+
+        // 6b. Sample opt-in public Recipient Wallet Profile (/u/ahmet-celik)
+        _dbContext.RecipientWalletProfiles.Add(new RecipientWalletProfile
+        {
+            Email = "ahmet.celik@example.com",
+            DisplayName = "Ahmet Emre Çelik",
+            Headline = "Senior .NET & PostgreSQL Architect",
+            PublicSlug = "ahmet-celik",
+            IsPublicProfileEnabled = true
+        });
 
         // 7. Sample VerificationLogs (human scan, crawler preview, and null-FK NotFound scan)
         _dbContext.VerificationLogs.AddRange(

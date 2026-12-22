@@ -20,6 +20,9 @@ public interface IApplicationDbContext
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<EmailVerificationOtp> EmailVerificationOtps { get; }
+    DbSet<RecipientWalletProfile> RecipientWalletProfiles { get; }
+    DbSet<RecipientWalletOtp> RecipientWalletOtps { get; }
+    DbSet<FraudReport> FraudReports { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
