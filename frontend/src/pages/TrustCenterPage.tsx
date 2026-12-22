@@ -1,12 +1,15 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   BadgeCheck,
+  Building2,
   CheckCircle2,
   Copy,
   Download,
   ExternalLink,
+  Flag,
   Globe,
   KeyRound,
   Loader2,
@@ -30,10 +33,13 @@ import type {
   CorporateEmailConfirmedResponse,
   DnsTokenResponse,
   DnsVerificationResultDto,
+  FraudReportDto,
+  FraudReportStatus,
   KybRequestDto,
   KybStatus,
   OrganizationProfileDto,
   OtpDispatchResponse,
+  SecurityAlertsOverviewDto,
   SigningKeyInfoDto,
   TrustTier,
 } from '@/types/api'
@@ -83,6 +89,30 @@ export function TrustCenterPage() {
       const res = await apiRequest<KybRequestDto | undefined>('/api/organization/kyb-request/latest')
       return res ?? null
     },
+  })
+
+  const { data: securityAlerts } = useQuery({
+    queryKey: ['organization', 'security-alerts'],
+    queryFn: () => apiRequest<SecurityAlertsOverviewDto>('/api/organization/security-alerts'),
+  })
+
+  const { data: fraudReports } = useQuery({
+    queryKey: ['organization', 'fraud-reports'],
+    queryFn: () => apiRequest<FraudReportDto[]>('/api/organization/fraud-reports?page=1&pageSize=20'),
+  })
+
+  const resolveFraudMutation = useMutation({
+    mutationFn: ({ id, newStatus }: { id: string; newStatus: FraudReportStatus }) =>
+      apiRequest<FraudReportDto>(`/api/organization/fraud-reports/${id}/resolve`, {
+        method: 'POST',
+        body: { newStatus, resolutionNote: null },
+      }),
+    onSuccess: () => {
+      toast.success(t('fraud.resolvedToast'))
+      void queryClient.invalidateQueries({ queryKey: ['organization', 'fraud-reports'] })
+      void queryClient.invalidateQueries({ queryKey: ['organization', 'security-alerts'] })
+    },
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : t('verify.errorFetch')),
   })
 
   const copyText = async (value: string) => {
@@ -640,6 +670,104 @@ export function TrustCenterPage() {
               </Button>
             </div>
           </form>
+        )}
+      </section>
+
+      {/* Public Authorized Directory Card */}
+      {profile.enablePublicDirectory && (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+          <div className="flex items-start gap-2.5">
+            <Building2 className="mt-0.5 h-4 w-4 text-[var(--text-secondary)]" />
+            <div>
+              <h2 className="text-sm font-semibold">{t('fraud.publicDirectoryCardTitle')}</h2>
+              <p className="font-mono text-xs text-[var(--text-muted)]">/directory/{profile.slug}</p>
+            </div>
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/directory/${profile.slug}`}>
+              <span>{t('fraud.publicDirectoryOpen')}</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
+        </section>
+      )}
+
+      {/* Security Alerts & Fraud Reports Queue */}
+      <section className="space-y-4 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+        <div className="flex items-start gap-2.5">
+          <Flag className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+          <div>
+            <h2 className="text-sm font-semibold">{t('fraud.alertsTitle')}</h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{t('fraud.alertsDesc')}</p>
+          </div>
+        </div>
+
+        {securityAlerts && (
+          <>
+            {securityAlerts.hasActiveAnomalyAlert && (
+              <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{t('fraud.anomalyWarning')}</span>
+              </div>
+            )}
+            <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
+              <div className="p-3">
+                <p className="text-[11px] text-[var(--text-muted)]">{t('fraud.openReports')}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums">{securityAlerts.openFraudReportsCount}</p>
+              </div>
+              <div className="p-3">
+                <p className="text-[11px] text-[var(--text-muted)]">{t('fraud.notFound24h')}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums">{securityAlerts.notFoundAttemptsLast24Hours}</p>
+              </div>
+              <div className="p-3">
+                <p className="text-[11px] text-[var(--text-muted)]">{t('fraud.suspiciousBursts')}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums">{securityAlerts.suspiciousIpBurstsLast24Hours}</p>
+              </div>
+            </div>
+          </>
+        )}
+
+        {!fraudReports || fraudReports.length === 0 ? (
+          <p className="py-4 text-xs text-[var(--text-muted)]">{t('fraud.noReports')}</p>
+        ) : (
+          <div className="divide-y divide-[var(--border-hairline)] rounded-md border border-[var(--border-hairline)]">
+            {fraudReports.map((rep) => (
+              <div key={rep.id} className="flex flex-wrap items-start justify-between gap-3 p-3.5 text-xs">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-semibold">{rep.attemptedCode}</span>
+                    <Badge variant={rep.status === 'Open' ? 'rose' : rep.status === 'Reviewed' ? 'emerald' : 'neutral'}>
+                      {t(`fraud.statuses.${rep.status}`)}
+                    </Badge>
+                    <span className="text-[var(--text-muted)]">{rep.reasonCategory}</span>
+                  </div>
+                  <p className="text-[var(--text-secondary)]">{rep.details}</p>
+                  <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                    {formatDateTime(rep.createdAtUtc, locale)}
+                    {rep.reporterEmail ? ` · ${rep.reporterEmail}` : ''}
+                  </p>
+                </div>
+                {rep.status === 'Open' && (
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => resolveFraudMutation.mutate({ id: rep.id, newStatus: 'Reviewed' })}
+                    >
+                      {t('fraud.markReviewed')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => resolveFraudMutation.mutate({ id: rep.id, newStatus: 'Dismissed' })}
+                    >
+                      {t('fraud.markDismissed')}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         )}
       </section>
     </div>

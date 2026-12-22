@@ -16,9 +16,11 @@ import {
   ExternalLink,
   FileJson,
   FileText,
+  Flag,
   Image as ImageIcon,
   KeyRound,
   Link2,
+  Loader2,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -40,7 +42,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { PublicVerificationResponse, TrustTier, VerificationStatus } from '@/types/api'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import type { FraudReportDto, PublicVerificationResponse, TrustTier, VerificationStatus } from '@/types/api'
 
 function getStatusStyles(status: VerificationStatus) {
   switch (status) {
@@ -95,6 +101,11 @@ export function VerifyPage() {
   const [proofExpanded, setProofExpanded] = useState(false)
   const [embedOpen, setEmbedOpen] = useState(false)
   const [previewFailed, setPreviewFailed] = useState(false)
+  const [fraudOpen, setFraudOpen] = useState(false)
+  const [fraudReason, setFraudReason] = useState('SuspectedForgery')
+  const [fraudDetails, setFraudDetails] = useState('')
+  const [fraudEmail, setFraudEmail] = useState('')
+  const [fraudBusy, setFraudBusy] = useState(false)
 
   const normalizedCode = code.trim().toUpperCase()
   const sourceParam = searchParams.get('source') === 'QrScan' ? 'QrScan' : 'DirectLink'
@@ -126,6 +137,32 @@ export function VerifyPage() {
       toast.success(t('common.copied'))
     } catch {
       toast.error(t('verify.errorFetch'))
+    }
+  }
+
+  const handleSubmitFraudReport = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (fraudDetails.trim().length < 10) return
+    setFraudBusy(true)
+    try {
+      await apiRequest<FraudReportDto>('/api/public/fraud-reports', {
+        method: 'POST',
+        authenticated: false,
+        body: {
+          attemptedCode: normalizedCode,
+          reasonCategory: fraudReason,
+          details: fraudDetails.trim(),
+          reporterEmail: fraudEmail.trim() || null,
+        },
+      })
+      toast.success(t('fraud.submitted'))
+      setFraudOpen(false)
+      setFraudDetails('')
+      setFraudEmail('')
+    } catch {
+      toast.error(t('verify.errorFetch'))
+    } finally {
+      setFraudBusy(false)
     }
   }
 
@@ -298,6 +335,10 @@ export function VerifyPage() {
                     <Button variant="outline" size="sm" onClick={() => setEmbedOpen(true)}>
                       <Code2 className="h-3.5 w-3.5" />
                       <span>{t('verify.actions.embedBadge')}</span>
+                    </Button>
+                    <Button variant="ghost" size="sm" className="ml-auto text-[var(--text-muted)]" onClick={() => setFraudOpen(true)}>
+                      <Flag className="h-3.5 w-3.5" />
+                      <span>{t('fraud.reportButton')}</span>
                     </Button>
                   </div>
 
@@ -509,10 +550,71 @@ export function VerifyPage() {
                   )}
                 </>
               )}
+
+              {!doc && (
+                <div className="flex justify-end">
+                  <Button variant="outline" size="sm" onClick={() => setFraudOpen(true)}>
+                    <Flag className="h-3.5 w-3.5" />
+                    <span>{t('fraud.reportButton')}</span>
+                  </Button>
+                </div>
+              )}
             </div>
           )
         })()}
       </main>
+
+      {/* Report Suspicious Document Dialog */}
+      <Dialog open={fraudOpen} onOpenChange={setFraudOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('fraud.modalTitle')}</DialogTitle>
+            <DialogDescription>{t('fraud.modalDesc')}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => void handleSubmitFraudReport(e)} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="fr-reason">{t('fraud.reasonLabel')}</Label>
+              <Select id="fr-reason" value={fraudReason} onChange={(e) => setFraudReason(e.target.value)}>
+                {(['SuspectedForgery', 'Impersonation', 'ExpiredMisuse', 'Other'] as const).map((r) => (
+                  <option key={r} value={r}>
+                    {t(`fraud.reasons.${r}`)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="fr-details">{t('fraud.detailsLabel')}</Label>
+              <Textarea
+                id="fr-details"
+                value={fraudDetails}
+                onChange={(e) => setFraudDetails(e.target.value)}
+                placeholder={t('fraud.detailsPlaceholder')}
+                required
+                minLength={10}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="fr-email">{t('fraud.reporterEmail')}</Label>
+              <Input
+                id="fr-email"
+                type="email"
+                value={fraudEmail}
+                onChange={(e) => setFraudEmail(e.target.value)}
+                placeholder="compliance@company.com"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setFraudOpen(false)}>
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" variant="destructive" disabled={fraudDetails.trim().length < 10 || fraudBusy}>
+                {fraudBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>{t('fraud.submit')}</span>
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Embeddable Live Verification Badge Dialog */}
       <Dialog open={embedOpen} onOpenChange={setEmbedOpen}>

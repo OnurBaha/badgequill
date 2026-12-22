@@ -62,13 +62,13 @@ flowchart LR
 ```text
 src/
  ├── BadgeQuill.Core            # Cross-cutting abstractions, PBKDF2-SHA512, microsecond UTC & Unicode NFC helpers
- ├── BadgeQuill.Domain          # Pure domain entities (15 tables), enums, BrandDefaults (zero external refs)
+ ├── BadgeQuill.Domain          # Pure domain entities (18 tables), enums, BrandDefaults (zero external refs)
  ├── BadgeQuill.Application     # CQRS MediatR handlers, FluentValidation validators, RBAC behavior, DTOs
  ├── BadgeQuill.Persistence     # EF Core 10 DbContext, Named Global Query Filters, Fluent API, migrations, seeder
  ├── BadgeQuill.Infrastructure  # Ed25519/AES-GCM/HMAC crypto, QuestPDF/QRCoder, DNS TXT, SSRF guard, workers
  └── BadgeQuill.WebAPI          # REST controllers, JWT & X-Api-Key auth, RFC 7807 middleware, rate limiting, Dockerfile
 tests/
- └── BadgeQuill.Tests           # xUnit suite (68 tests: schema, tenancy, crypto tamper, VKN, PDF/PNG, SSRF, webhooks, OG)
+ └── BadgeQuill.Tests           # xUnit suite (73 tests: schema, tenancy, crypto tamper, wallet, directory, bulk verify, fraud, historical, SSRF, PDF/PNG)
 frontend/                       # React 19, strict TypeScript, Vite, Tailwind v4, Radix UI, TanStack Query, Recharts, TR/EN i18n
 docs/
  └── WHITE_LABEL_DEPLOYMENT.md  # Production Docker Compose & KalibreWorks white-label deployment guide
@@ -95,8 +95,9 @@ docs/
 - **Auth (`/api/auth`):** `POST /register`, `/login`, `/refresh`, `/logout`, `GET /me`, `POST /verify-corporate-email/send-otp`, `/confirm`
 - **Organization & Trust (`/api/organization`):** `GET /`, `PUT /profile`, `POST /logo`, `POST /dns-verification/generate`, `/check`, `POST /signing-keys/rotate`, `POST /kyb-request`, `GET /kyb-request/latest`, `GET /kyb-request/{id}/files/{fileType}`, `CRUD /signers`, `CRUD /team`
 - **Templates (`/api/templates`):** `GET /`, `GET /{id}`, `GET /{id}/versions`, `POST /`, `PUT /{id}` (creates immutable version), `DELETE /{id}`, `POST /{id}/background`, `POST /{id}/preview-pdf`
-- **Documents, Approvals & Bulk CSV (`/api/documents`):** `GET /`, `GET /{id}`, `POST /`, `POST /{id}/approve`, `/reject`, `/revoke`, `/renew`, `GET /{id}/pdf`, `/png`, `POST /batch-csv`, `GET /batches`, `GET /batches/{batchId}`, `/zip`
-- **Public Verification & Badges (`/api/public`):** `GET /verify/{code}`, `/pdf`, `/png`, `/proof.json`, `GET /badge/{code}.svg`, `/badge/{code}.js`, `GET /organizations/{slug}/.well-known/jwks.json`, `GET /og/verify/{code}`
+- **Documents, Approvals & Bulk CSV (`/api/documents`):** `GET /`, `GET /{id}`, `POST /`, `POST /import-historical`, `POST /import-historical-csv`, `POST /{id}/approve`, `/reject`, `/revoke`, `/renew`, `GET /{id}/pdf`, `/png`, `POST /batch-csv`, `GET /batches`, `GET /batches/{batchId}`, `/zip`
+- **Public Verification, Directory & Bulk Verify (`/api/public`):** `GET /verify/{code}`, `/pdf`, `/png`, `/proof.json`, `POST /verify/bulk` (up to 500 codes), `GET /directory/{orgSlug}`, `POST /fraud-reports`, `GET /badge/{code}.svg`, `/badge/{code}.js`, `GET /organizations/{slug}/.well-known/jwks.json`, `GET /og/verify/{code}`
+- **Recipient Wallet (`/api/public/wallet`, `/api/wallet`, `/api/public/u/{slug}`):** Passwordless email OTP sign-in (`POST /request-otp`, `/verify-otp`), cross-organization credential wallet (`GET /me`), opt-in portfolio settings (`PUT /profile`), per-document visibility (`PUT /documents/{id}/visibility`), and shareable public portfolio (`/u/{slug}`)
 - **Analytics, Integrations & External API:** `GET /api/analytics/overview`, `CRUD /api/integrations/api-keys`, `CRUD /api/integrations/webhooks`, `POST /webhooks/{id}/test`, `GET /webhooks/{id}/deliveries`, `POST /api/v1/external/documents` (`X-Api-Key`)
 - **Platform SuperAdmin (`/api/admin/kyb`):** `GET /requests`, `GET /requests/{id}/files/{fileType}`, `POST /requests/{id}/approve`, `/reject`
 
@@ -176,10 +177,11 @@ See [docs/WHITE_LABEL_DEPLOYMENT.md](docs/WHITE_LABEL_DEPLOYMENT.md) for full in
 - [x] React 19 + TypeScript + Tailwind v4 frontend (TR/EN i18n, Light/Obsidian Dark, Camera QR Scanner, Flagship `/verify/:code`, Drag-and-Drop Template Studio, Documents & Bulk CSV Wizard, Recharts Dashboard, Trust Center, Integrations, Settings & SuperAdmin KYB UI)
 - [x] Multi-stage Dockerfiles, production Compose, GitHub Actions CI, Dependabot & white-label deployment guide
 
-### v2 Planned
-- [ ] Passwordless Recipient Credential Wallet (`/wallet`, `/u/:slug` — schema-ready via `IsPublicInWallet`)
-- [ ] Public Authorized Dealer / Service Directory (`/directory/:orgSlug` — schema-ready via `EnablePublicDirectory`)
-- [ ] HR Bulk Verification (up to 500 codes CSV check) & suspicious-scan anomaly alerts
+### v2 Ecosystem & Verifier Power Tools (Complete)
+- [x] Passwordless Recipient Credential Wallet (`/wallet`, `/u/:slug` — email OTP, cross-org credential aggregation, per-document visibility & opt-in public portfolio)
+- [x] Public Authorized Dealer / Service Directory (`/directory/:orgSlug` — searchable live registry of active, non-expired authorizations)
+- [x] HR Bulk Verification (`/bulk-verify` — up to 500 codes in one batched query + CSV export), Suspicious Document Reporting (`FraudReports`) & 24h code-guessing anomaly alerts
+- [x] Historical Archive Importer (single + bulk CSV preserving past issue dates inside Ed25519 + HMAC signatures) & Bilingual (`TR + EN`) QuestPDF templates
 
 ---
 

@@ -13,6 +13,7 @@ import {
   Eye,
   FileSpreadsheet,
   FileText,
+  History,
   Image as ImageIcon,
   Loader2,
   Plus,
@@ -41,6 +42,7 @@ import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import type {
   BatchRowErrorItem,
@@ -49,6 +51,7 @@ import type {
   DocumentDetailDto,
   DocumentListItemDto,
   DocumentStatus,
+  HistoricalImportCsvResultDto,
   PagedResult,
   TemplateDetailDto,
   TemplateSchemaField,
@@ -105,6 +108,16 @@ export function DocumentsPage() {
   // Dialog states
   const [issueOpen, setIssueOpen] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
+  const [historicalOpen, setHistoricalOpen] = useState(false)
+  const [histTemplateId, setHistTemplateId] = useState('')
+  const [histTitle, setHistTitle] = useState('')
+  const [histRecipient, setHistRecipient] = useState('')
+  const [histEmail, setHistEmail] = useState('')
+  const [histIssuedDate, setHistIssuedDate] = useState('')
+  const [histExpiryDate, setHistExpiryDate] = useState('')
+  const [histLegacyCode, setHistLegacyCode] = useState('')
+  const [histCsvFile, setHistCsvFile] = useState<File | null>(null)
+  const [histCsvResult, setHistCsvResult] = useState<HistoricalImportCsvResultDto | null>(null)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [reasonTarget, setReasonTarget] = useState<{ id: string; mode: 'reject' | 'revoke'; code: string } | null>(null)
   const [reasonText, setReasonText] = useState('')
@@ -152,11 +165,12 @@ export function DocumentsPage() {
   const { data: templates } = useQuery({
     queryKey: ['templates', 'active-only'],
     queryFn: () => apiRequest<TemplateSummaryDto[]>('/api/templates?isActive=true'),
-    enabled: issueOpen || batchOpen,
+    enabled: issueOpen || batchOpen || historicalOpen,
   })
 
   const activeSingleTplId = selectedTemplateId || templates?.[0]?.id || ''
   const activeBatchTplId = batchTemplateId || templates?.[0]?.id || ''
+  const activeHistTplId = histTemplateId || templates?.[0]?.id || ''
 
   const { data: selectedTemplateDetail } = useQuery({
     queryKey: ['template', activeSingleTplId],
@@ -345,6 +359,73 @@ export function DocumentsPage() {
     },
   })
 
+  const importHistoricalSingleMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<DocumentDetailDto>('/api/documents/import-historical', {
+        method: 'POST',
+        body: {
+          templateId: activeHistTplId,
+          title: histTitle.trim(),
+          recipientName: histRecipient.trim(),
+          recipientEmail: histEmail.trim() || null,
+          historicalIssuedAtUtc: `${histIssuedDate}T12:00:00.000Z`,
+          expiresAtUtc: toUtcIsoFromDateInput(histExpiryDate) ?? null,
+          legacyCode: histLegacyCode.trim() || null,
+          metadataJson: null,
+        },
+      }),
+    onSuccess: (created) => {
+      toast.success(t('historical.singleSuccess', { code: created.documentCode }))
+      setHistoricalOpen(false)
+      setHistTitle('')
+      setHistRecipient('')
+      setHistEmail('')
+      setHistIssuedDate('')
+      setHistExpiryDate('')
+      setHistLegacyCode('')
+      invalidateDocs()
+    },
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : t('documents.errorLoad')),
+  })
+
+  const importHistoricalCsvMutation = useMutation({
+    mutationFn: () => {
+      if (!histCsvFile || !activeHistTplId) throw new Error('File and template required')
+      const formData = new FormData()
+      formData.append('TemplateId', activeHistTplId)
+      formData.append('CsvFile', histCsvFile)
+      return apiRequest<HistoricalImportCsvResultDto>('/api/documents/import-historical-csv', {
+        method: 'POST',
+        body: formData,
+      })
+    },
+    onSuccess: (res) => {
+      setHistCsvResult(res)
+      toast.success(
+        t('historical.csvResult', {
+          imported: res.importedCount,
+          total: res.totalRows,
+          failed: res.failedCount,
+        }),
+      )
+      setHistCsvFile(null)
+      invalidateDocs()
+    },
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : t('documents.errorLoad')),
+  })
+
+  const handleDownloadSampleHistoricalCsv = () => {
+    const csv = [
+      'RecipientName,RecipientEmail,Title,IssuedAtUtc,ExpiresAtUtc,LegacyCode',
+      'Ece Yildiz,ece@example.com,Legacy Safety Training,2022-06-15,,ARCH-2022-01',
+      'Mert Can,mert@example.com,Legacy Achievement Cert,2023-09-01,,ARCH-2023-02',
+    ].join('\n')
+    triggerBlobDownload(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+      `${brandConfig.codePrefix.toLowerCase()}-historical-archive-sample.csv`,
+    )
+  }
+
   const handleBinaryDownload = async (path: string, fallbackName: string, key: string) => {
     setDownloadingKey(key)
     try {
@@ -392,6 +473,12 @@ export function DocumentsPage() {
           <p className="mt-1 text-sm text-[var(--text-secondary)]">{t('documents.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {canApproveOrRevoke && (
+            <Button variant="outline" size="sm" onClick={() => setHistoricalOpen(true)}>
+              <History className="h-4 w-4" />
+              <span>{t('historical.button')}</span>
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => setBatchOpen(true)}>
             <FileSpreadsheet className="h-4 w-4" />
             <span>{t('documents.bulkCsv')}</span>
@@ -1095,6 +1182,168 @@ export function DocumentsPage() {
                 </div>
               )}
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Historical Archive Importer Modal */}
+      <Dialog open={historicalOpen} onOpenChange={setHistoricalOpen}>
+        <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t('historical.modalTitle')}</DialogTitle>
+            <DialogDescription>{t('historical.modalDesc')}</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="hist-tpl">{t('documents.issueModal.template')}</Label>
+              <Select id="hist-tpl" value={activeHistTplId} onChange={(e) => setHistTemplateId(e.target.value)}>
+                {(templates ?? []).map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.name} (v{tpl.currentVersion})
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <Tabs defaultValue="single">
+              <TabsList>
+                <TabsTrigger value="single">{t('historical.tabSingle')}</TabsTrigger>
+                <TabsTrigger value="csv">{t('historical.tabCsv')}</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="single">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    importHistoricalSingleMutation.mutate()
+                  }}
+                  className="space-y-3"
+                >
+                  <div className="space-y-1.5">
+                    <Label htmlFor="hist-title">{t('documents.issueModal.docTitle')}</Label>
+                    <Input id="hist-title" value={histTitle} onChange={(e) => setHistTitle(e.target.value)} required />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="hist-rec">{t('documents.issueModal.recipientName')}</Label>
+                      <Input
+                        id="hist-rec"
+                        value={histRecipient}
+                        onChange={(e) => setHistRecipient(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="hist-email">{t('documents.issueModal.recipientEmail')}</Label>
+                      <Input
+                        id="hist-email"
+                        type="email"
+                        value={histEmail}
+                        onChange={(e) => setHistEmail(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="hist-issued">{t('historical.issuedAt')}</Label>
+                      <Input
+                        id="hist-issued"
+                        type="date"
+                        value={histIssuedDate}
+                        onChange={(e) => setHistIssuedDate(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="hist-exp">{t('documents.issueModal.expiresAt')}</Label>
+                      <Input
+                        id="hist-exp"
+                        type="date"
+                        value={histExpiryDate}
+                        onChange={(e) => setHistExpiryDate(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="hist-legacy">{t('historical.legacyCode')}</Label>
+                    <Input
+                      id="hist-legacy"
+                      value={histLegacyCode}
+                      onChange={(e) => setHistLegacyCode(e.target.value)}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <Button type="button" variant="outline" onClick={() => setHistoricalOpen(false)}>
+                      {t('common.cancel')}
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={
+                        !activeHistTplId ||
+                        !histTitle.trim() ||
+                        !histRecipient.trim() ||
+                        !histIssuedDate ||
+                        importHistoricalSingleMutation.isPending
+                      }
+                    >
+                      {importHistoricalSingleMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                      <span>{t('historical.submitSingle')}</span>
+                    </Button>
+                  </div>
+                </form>
+              </TabsContent>
+
+              <TabsContent value="csv" className="space-y-4">
+                <p className="text-xs text-[var(--text-secondary)]">{t('historical.csvHint')}</p>
+                <Input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(e) => setHistCsvFile(e.target.files?.[0] ?? null)}
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={handleDownloadSampleHistoricalCsv}>
+                    <Download className="h-3.5 w-3.5" />
+                    <span>{t('historical.downloadSample')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!histCsvFile || !activeHistTplId || importHistoricalCsvMutation.isPending}
+                    onClick={() => importHistoricalCsvMutation.mutate()}
+                  >
+                    {importHistoricalCsvMutation.isPending ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    <span>{t('historical.submitCsv')}</span>
+                  </Button>
+                </div>
+
+                {histCsvResult && (
+                  <div className="space-y-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 text-xs">
+                    <p className="font-medium">
+                      {t('historical.csvResult', {
+                        imported: histCsvResult.importedCount,
+                        total: histCsvResult.totalRows,
+                        failed: histCsvResult.failedCount,
+                      })}
+                    </p>
+                    {histCsvResult.errors.length > 0 && (
+                      <ul className="space-y-1 font-mono text-[11px] text-rose-600 dark:text-rose-400">
+                        {histCsvResult.errors.slice(0, 8).map((e, idx) => (
+                          <li key={idx}>
+                            #{e.rowNumber}: {e.error}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </TabsContent>
+            </Tabs>
           </div>
         </DialogContent>
       </Dialog>

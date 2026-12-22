@@ -24,6 +24,14 @@ const IntegrationsPage = lazy(() =>
 )
 const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const AdminKybPage = lazy(() => import('@/pages/AdminKybPage').then((m) => ({ default: m.AdminKybPage })))
+const WalletPage = lazy(() => import('@/pages/WalletPage').then((m) => ({ default: m.WalletPage })))
+const PublicPortfolioPage = lazy(() =>
+  import('@/pages/PublicPortfolioPage').then((m) => ({ default: m.PublicPortfolioPage })),
+)
+const PublicDirectoryPage = lazy(() =>
+  import('@/pages/PublicDirectoryPage').then((m) => ({ default: m.PublicDirectoryPage })),
+)
+const BulkVerifyPage = lazy(() => import('@/pages/BulkVerifyPage').then((m) => ({ default: m.BulkVerifyPage })))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -59,6 +67,38 @@ export function App() {
               <Routes>
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/verify/:code" element={<VerifyPage />} />
+                <Route
+                  path="/wallet"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <WalletPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/u/:slug"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <PublicPortfolioPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/directory/:orgSlug"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <PublicDirectoryPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/bulk-verify"
+                  element={
+                    <Suspense fallback={<PageFallback />}>
+                      <BulkVerifyPage />
+                    </Suspense>
+                  }
+                />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
 

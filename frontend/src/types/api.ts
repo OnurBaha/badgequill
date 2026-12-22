@@ -448,3 +448,132 @@ export interface ProblemDetailsResponse {
   errors?: Record<string, string[]>
   retryAfterSeconds?: number
 }
+
+export interface WalletProfileDto {
+  id: string
+  email: string
+  publicSlug: string
+  displayName: string
+  headline: string | null
+  isPublicProfileEnabled: boolean
+  createdAtUtc: string
+}
+
+export interface WalletCredentialItemDto {
+  documentId: string
+  documentCode: string
+  title: string
+  category: string
+  recipientName: string
+  organizationName: string
+  organizationSlug: string
+  organizationTrustTier: TrustTier
+  verifiedDomain: string | null
+  issuedAtUtc: string | null
+  expiresAtUtc: string | null
+  isExpired: boolean
+  isPublicInWallet: boolean
+  verifyUrl: string
+}
+
+export interface WalletOverviewResponse {
+  profile: WalletProfileDto
+  credentials: WalletCredentialItemDto[]
+}
+
+export interface WalletAuthResponse {
+  accessToken: string
+  expiresAtUtc: string
+  profile: WalletProfileDto
+}
+
+export interface PublicWalletPortfolioResponse {
+  publicSlug: string
+  displayName: string
+  headline: string | null
+  credentialCount: number
+  credentials: WalletCredentialItemDto[]
+}
+
+export interface DirectoryOrganizationHeaderDto {
+  name: string
+  slug: string
+  legalEntityName: string | null
+  websiteDomain: string | null
+  primaryColor: string
+  trustTier: TrustTier
+  dnsVerified: boolean
+}
+
+export interface PublicDirectoryEntryDto {
+  documentCode: string
+  title: string
+  recipientName: string
+  issuedAtUtc: string | null
+  expiresAtUtc: string | null
+  metadata: Record<string, unknown>
+  verifyUrl: string
+}
+
+export interface PublicDirectoryResponse {
+  organization: DirectoryOrganizationHeaderDto
+  entries: PagedResult<PublicDirectoryEntryDto>
+}
+
+export interface BulkVerificationItemDto {
+  documentCode: string
+  verificationStatus: VerificationStatus
+  isIntegrityValid: boolean
+  title: string | null
+  category: string | null
+  recipientName: string | null
+  issuerName: string | null
+  issuerTrustTier: TrustTier | null
+  issuedAtUtc: string | null
+  expiresAtUtc: string | null
+  revokedAtUtc: string | null
+  verifyUrl: string | null
+}
+
+export interface BulkVerificationResponse {
+  totalRequested: number
+  validCount: number
+  expiredCount: number
+  revokedCount: number
+  tamperedCount: number
+  notFoundCount: number
+  verifiedAtUtc: string
+  results: BulkVerificationItemDto[]
+}
+
+export type FraudReportStatus = 'Open' | 'Reviewed' | 'Dismissed'
+
+export interface FraudReportDto {
+  id: string
+  issuedDocumentId: string | null
+  organizationId: string | null
+  attemptedCode: string
+  reasonCategory: string
+  details: string
+  reporterEmail: string | null
+  status: FraudReportStatus
+  reviewedAtUtc: string | null
+  resolutionNote: string | null
+  createdAtUtc: string
+}
+
+export interface SecurityAlertsOverviewDto {
+  openFraudReportsCount: number
+  notFoundAttemptsLast24Hours: number
+  suspiciousIpBurstsLast24Hours: number
+  hasActiveAnomalyAlert: boolean
+  evaluatedAtUtc: string
+}
+
+export interface HistoricalImportCsvResultDto {
+  totalRows: number
+  importedCount: number
+  failedCount: number
+  importedDocumentCodes: string[]
+  errors: Array<{ rowNumber: number; error: string }>
+}

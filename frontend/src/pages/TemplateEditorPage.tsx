@@ -57,6 +57,8 @@ interface RawLayoutJson {
   accentColor?: string
   showQr?: boolean
   showFingerprint?: boolean
+  bilingual?: boolean
+  secondaryTitle?: string
   fields?: Array<{
     token?: string
     x?: number
@@ -155,6 +157,8 @@ export function TemplateEditorPage() {
   const [primarySignerId, setPrimarySignerId] = useState('')
   const [secondarySignerId, setSecondarySignerId] = useState('')
   const [accentColor, setAccentColor] = useState('#0F172A')
+  const [bilingual, setBilingual] = useState(false)
+  const [secondaryTitle, setSecondaryTitle] = useState('')
   const [overlayFields, setOverlayFields] = useState<TemplateOverlayField[]>([])
   const [schemaFields, setSchemaFields] = useState<TemplateSchemaField[]>([])
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null)
@@ -189,6 +193,8 @@ export function TemplateEditorPage() {
         ? parsedLayout.accentColor
         : '#0F172A',
     )
+    setBilingual(Boolean(parsedLayout.bilingual))
+    setSecondaryTitle(parsedLayout.secondaryTitle ?? '')
     const hydrated = hydrateOverlayFields(ver.layoutConfigJson)
     setOverlayFields(hydrated)
     setSelectedFieldId(hydrated[0]?.id ?? null)
@@ -329,6 +335,8 @@ export function TemplateEditorPage() {
         accentColor,
         showQr: true,
         showFingerprint: true,
+        bilingual,
+        secondaryTitle: bilingual && secondaryTitle.trim() ? secondaryTitle.trim() : undefined,
         fields: overlayFields.map(({ token, x, y, width, fontSize, fontWeight, color, textAlign }) => ({
           token,
           x,
@@ -611,6 +619,27 @@ export function TemplateEditorPage() {
                   <Switch id="st-active" checked={isActive} onCheckedChange={setIsActive} disabled={!canManage} />
                 </div>
 
+                <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="st-bilingual">{t('bilingual.toggle')}</Label>
+                    <Switch
+                      id="st-bilingual"
+                      checked={bilingual}
+                      onCheckedChange={setBilingual}
+                      disabled={!canManage}
+                    />
+                  </div>
+                  {bilingual && (
+                    <Input
+                      value={secondaryTitle}
+                      onChange={(e) => setSecondaryTitle(e.target.value)}
+                      placeholder={t('bilingual.secondaryTitle')}
+                      disabled={!canManage}
+                      className="h-8 text-xs"
+                    />
+                  )}
+                </div>
+
                 {canManage && (
                   <div className="border-t border-[var(--border-hairline)] pt-3">
                     <input
@@ -814,6 +843,9 @@ export function TemplateEditorPage() {
                           {t(`templates.styles.${baseStyle}`)}
                         </p>
                         <h3 className="text-base font-bold text-slate-900 sm:text-xl">{name || template.name}</h3>
+                        {bilingual && secondaryTitle.trim() && (
+                          <p className="text-xs italic text-slate-600">{secondaryTitle}</p>
+                        )}
                         <p className="text-xs text-slate-500">Deniz Aksoy</p>
                         {schemaFields.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 pt-2">
