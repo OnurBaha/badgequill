@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="BadgeQuill — Multi-Tenant Verifiable Document Automation & Cryptographic QR Credential Platform" width="100%" />
+<img src="docs/assets/banner.png" alt="BadgeQuill — Multi-Tenant Verifiable Document Automation & Cryptographic QR Credential Platform" width="100%" />
 
 <br />
 <br />
