@@ -61,6 +61,50 @@ public sealed class QuestPdfAndQrRendererTests
         Assert.True(pdfBytes.AsSpan().StartsWith(PdfMagic), "Output must start with %PDF- magic bytes.");
     }
 
+    [Theory]
+    [InlineData("royal-prestige", TemplateOrientation.Landscape)]
+    [InlineData("swiss-editorial", TemplateOrientation.Landscape)]
+    [InlineData("obsidian-platinum", TemplateOrientation.Landscape)]
+    [InlineData("official-guilloche", TemplateOrientation.Landscape)]
+    [InlineData("executive-letterhead", TemplateOrientation.Portrait)]
+    [InlineData("emerald-accreditation", TemplateOrientation.Landscape)]
+    [InlineData("crimson-honor", TemplateOrientation.Landscape)]
+    [InlineData("arctic-calibration", TemplateOrientation.Portrait)]
+    [InlineData("midnight-cyber", TemplateOrientation.Landscape)]
+    [InlineData("minimal-atelier", TemplateOrientation.Portrait)]
+    [InlineData("swiss-editorial", TemplateOrientation.Portrait)]
+    [InlineData("royal-prestige", TemplateOrientation.Portrait)]
+    public void RenderPdf_AndRenderPng_GenerateValidVectorOutput_ForAll10CuratedPresets(
+        string presetTheme,
+        TemplateOrientation orientation)
+    {
+        var renderer = new QuestPdfDocumentRenderer();
+        var layoutJson = $$"""
+            {
+              "presetTheme": "{{presetTheme}}",
+              "bilingual": true,
+              "secondaryTitle": "Advanced .NET 10 & PostgreSQL Architecture"
+            }
+            """;
+
+        var model = BuildSampleModel(
+            TemplateBaseStyle.ModernMinimal,
+            orientation,
+            layoutJson: layoutJson);
+
+        var pdfBytes = renderer.RenderPdf(model);
+        Assert.True(pdfBytes.Length > 2000, $"Preset '{presetTheme}' PDF too small.");
+        Assert.True(pdfBytes.AsSpan().StartsWith(PdfMagic), $"Preset '{presetTheme}' must start with %PDF-.");
+
+        // Enforce strict single-page A4 output (prevent footer overflow onto a 2nd page)
+        var pdfAscii = Encoding.Latin1.GetString(pdfBytes);
+        Assert.Contains("/Count 1", pdfAscii);
+
+        var pngBytes = renderer.RenderPng(model);
+        Assert.True(pngBytes.Length > 2000, $"Preset '{presetTheme}' PNG too small.");
+        Assert.True(pngBytes.AsSpan().StartsWith(PngMagic), $"Preset '{presetTheme}' must start with PNG magic bytes.");
+    }
+
     [Fact]
     public void RenderPdf_AndRenderPng_SupportCustomUploadOverlayAndWatermark()
     {

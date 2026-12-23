@@ -157,7 +157,18 @@ public sealed class DatabaseSeeder
         var templateCert = new DocumentTemplate
         {
             OrganizationId = orgAcademy.Id,
-            Name = "Modern Minimal Başarı Sertifikası",
+            Name = "Royal Prestige Başarı Sertifikası",
+            Category = DocumentCategory.Certificate,
+            Orientation = TemplateOrientation.Landscape,
+            BaseStyle = TemplateBaseStyle.ClassicAcademic,
+            CurrentVersion = 1,
+            IsActive = true
+        };
+
+        var templateVip = new DocumentTemplate
+        {
+            OrganizationId = orgAcademy.Id,
+            Name = "Sovereign Obsidian Yönetici Sertifikası",
             Category = DocumentCategory.Certificate,
             Orientation = TemplateOrientation.Landscape,
             BaseStyle = TemplateBaseStyle.ModernMinimal,
@@ -201,7 +212,7 @@ public sealed class DatabaseSeeder
             IsActive = true
         };
 
-        _dbContext.DocumentTemplates.AddRange(templateCert, templateOhs, templateDealer, templateCalib);
+        _dbContext.DocumentTemplates.AddRange(templateCert, templateVip, templateOhs, templateDealer, templateCalib);
 
         var signerAcademySnapshot = """{"fullName":"Dr. Kerem Aydın","title":"Eğitim ve İSG Direktörü","signatureImagePath":null}""";
         var signerCalibSnapshot = """{"fullName":"Hakan Yılmaz","title":"Baş Kalibrasyon Mühendisi","signatureImagePath":null}""";
@@ -215,8 +226,21 @@ public sealed class DatabaseSeeder
             BaseStyle = templateCert.BaseStyle,
             PrimarySignerId = signerAcademyDirector.Id,
             PrimarySignerSnapshotJson = signerAcademySnapshot,
-            LayoutConfigJson = """{"accentColor":"#0F172A","showQr":true,"showFingerprint":true}""",
+            LayoutConfigJson = """{"presetTheme":"royal-prestige","accentColor":"#C6A15B","showQr":true,"showFingerprint":true,"bilingual":true,"secondaryTitle":"Advanced .NET 10 & PostgreSQL Architecture"}""",
             SchemaFieldsJson = """[{"key":"courseHours","label":"Eğitim Saati"},{"key":"grade","label":"Başarı Derecesi"}]"""
+        };
+
+        var verVip = new DocumentTemplateVersion
+        {
+            OrganizationId = orgAcademy.Id,
+            TemplateId = templateVip.Id,
+            VersionNumber = 1,
+            Orientation = templateVip.Orientation,
+            BaseStyle = templateVip.BaseStyle,
+            PrimarySignerId = signerAcademyDirector.Id,
+            PrimarySignerSnapshotJson = signerAcademySnapshot,
+            LayoutConfigJson = """{"presetTheme":"obsidian-platinum","accentColor":"#E5C77B","showQr":true,"showFingerprint":true}""",
+            SchemaFieldsJson = """[{"key":"programCode","label":"Program Kodu"},{"key":"grade","label":"Derece"}]"""
         };
 
         var verOhs = new DocumentTemplateVersion
@@ -228,7 +252,7 @@ public sealed class DatabaseSeeder
             BaseStyle = templateOhs.BaseStyle,
             PrimarySignerId = signerAcademyDirector.Id,
             PrimarySignerSnapshotJson = signerAcademySnapshot,
-            LayoutConfigJson = """{"accentColor":"#0F172A","showQr":true,"showValidityBanner":true}""",
+            LayoutConfigJson = """{"presetTheme":"executive-letterhead","accentColor":"#1E3A5F","showQr":true,"showValidityBanner":true}""",
             SchemaFieldsJson = """[{"key":"hazardClass","label":"Tehlike Sınıfı"},{"key":"department","label":"Departman"}]"""
         };
 
@@ -241,7 +265,7 @@ public sealed class DatabaseSeeder
             BaseStyle = templateDealer.BaseStyle,
             PrimarySignerId = signerAcademyDirector.Id,
             PrimarySignerSnapshotJson = signerAcademySnapshot,
-            LayoutConfigJson = """{"accentColor":"#0F172A","showQr":true,"showOfficialSeal":true}""",
+            LayoutConfigJson = """{"presetTheme":"official-guilloche","accentColor":"#0E2A47","showQr":true,"showOfficialSeal":true}""",
             SchemaFieldsJson = """[{"key":"dealerCode","label":"Yetkili Kod"},{"key":"region","label":"Bölge"}]"""
         };
 
@@ -254,11 +278,11 @@ public sealed class DatabaseSeeder
             BaseStyle = templateCalib.BaseStyle,
             PrimarySignerId = signerCalibLead.Id,
             PrimarySignerSnapshotJson = signerCalibSnapshot,
-            LayoutConfigJson = """{"accentColor":"#1D4ED8","showQr":true,"showSerialNumber":true}""",
+            LayoutConfigJson = """{"presetTheme":"arctic-calibration","accentColor":"#0C4A6E","showQr":true,"showSerialNumber":true}""",
             SchemaFieldsJson = """[{"key":"serialNumber","label":"Seri Numarası"},{"key":"modelName","label":"Cihaz Modeli"}]"""
         };
 
-        _dbContext.DocumentTemplateVersions.AddRange(verCert, verOhs, verDealer, verCalib);
+        _dbContext.DocumentTemplateVersions.AddRange(verCert, verVip, verOhs, verDealer, verCalib);
 
         // 6. Issued Documents covering all lifecycle states + renewal chain + multi-tenancy
         var docValidCert = new IssuedDocument

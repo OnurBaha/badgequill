@@ -32,7 +32,10 @@ public sealed record TemplateSummaryDto(
     Guid? LatestVersionId,
     string? BackgroundImagePath,
     DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc,
+    string? LatestLayoutConfigJson = null,
+    string? LatestSchemaFieldsJson = null,
+    string? LatestPrimarySignerSnapshotJson = null);
 
 public sealed record TemplateDetailDto(
     Guid Id,

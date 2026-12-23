@@ -61,7 +61,19 @@ public sealed class GetTemplatesQueryHandler(IApplicationDbContext dbContext)
                     .Select(v => v.BackgroundImagePath)
                     .FirstOrDefault(),
                 t.CreatedAtUtc,
-                t.UpdatedAtUtc))
+                t.UpdatedAtUtc,
+                t.Versions
+                    .OrderByDescending(v => v.VersionNumber)
+                    .Select(v => v.LayoutConfigJson)
+                    .FirstOrDefault(),
+                t.Versions
+                    .OrderByDescending(v => v.VersionNumber)
+                    .Select(v => v.SchemaFieldsJson)
+                    .FirstOrDefault(),
+                t.Versions
+                    .OrderByDescending(v => v.VersionNumber)
+                    .Select(v => v.PrimarySignerSnapshotJson)
+                    .FirstOrDefault()))
             .ToListAsync(cancellationToken);
     }
 }
