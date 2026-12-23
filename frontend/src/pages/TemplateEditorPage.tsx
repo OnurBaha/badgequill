@@ -4,22 +4,33 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
   ArrowLeft,
+  Check,
   FileText,
   History,
   Layers,
   Loader2,
+  Moon,
   Plus,
   QrCode,
+  RotateCcw,
   Save,
+  Sun,
   Trash2,
   Upload,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/auth/AuthContext'
 import { brandConfig } from '@/config/brand'
+import {
+  PRESET_MAP,
+  TEMPLATE_PRESETS,
+  parsePresetLayout,
+  type PresetThemeId,
+} from '@/config/templatePresets'
 import { useI18n } from '@/i18n/I18nContext'
 import { ApiError, apiDownloadBlob, apiRequest, openBlobInNewTab } from '@/lib/api'
 import { formatDateTime, parseJsonSafe } from '@/lib/utils'
+import { TemplatePreviewCard } from '@/components/templates/TemplatePreviewCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -54,6 +65,7 @@ const BUILTIN_TOKENS = [
 ] as const
 
 interface RawLayoutJson {
+  presetTheme?: string
   accentColor?: string
   showQr?: boolean
   showFingerprint?: boolean
@@ -95,15 +107,15 @@ function hydrateOverlayFields(layoutJson: string): TemplateOverlayField[] {
 function previewTokenText(token: string, orgName: string, templateName: string): string {
   switch (token) {
     case '{{RecipientName}}':
-      return 'Deniz Aksoy'
+      return 'Ahmet Emre Çelik'
     case '{{Title}}':
       return templateName || 'Credential Title'
     case '{{Category}}':
       return 'Certificate'
     case '{{IssueDate}}':
-      return '20 Dec 2026'
+      return '16 Dec 2026'
     case '{{ExpiryDate}}':
-      return '20 Dec 2027'
+      return '16 Dec 2027'
     case '{{DocumentCode}}':
       return brandConfig.sampleValidCode
     case '{{OrganizationName}}':
@@ -129,6 +141,8 @@ export function TemplateEditorPage() {
 
   const canManage = user?.role === 'OrgAdmin' || user?.role === 'Approver'
   const orgName = user?.organization?.name || brandConfig.brandName
+  const orgDomain = user?.organization?.websiteDomain ?? null
+  const orgTrustTier = user?.organization?.trustTier ?? 'OfficiallyVerified'
 
   const { data: template, isLoading, isError, refetch } = useQuery({
     queryKey: ['template', id],
@@ -151,12 +165,13 @@ export function TemplateEditorPage() {
   const [name, setName] = useState('')
   const [category, setCategory] = useState<DocumentCategory>('Certificate')
   const [orientation, setOrientation] = useState<TemplateOrientation>('Landscape')
-  const [baseStyle, setBaseStyle] = useState<TemplateBaseStyle>('ModernMinimal')
+  const [baseStyle, setBaseStyle] = useState<TemplateBaseStyle>('ClassicAcademic')
+  const [presetTheme, setPresetTheme] = useState<PresetThemeId>('royal-prestige')
   const [defaultValidityDays, setDefaultValidityDays] = useState('')
   const [isActive, setIsActive] = useState(true)
   const [primarySignerId, setPrimarySignerId] = useState('')
   const [secondarySignerId, setSecondarySignerId] = useState('')
-  const [accentColor, setAccentColor] = useState('#0F172A')
+  const [accentColor, setAccentColor] = useState('#C6A15B')
   const [bilingual, setBilingual] = useState(false)
   const [secondaryTitle, setSecondaryTitle] = useState('')
   const [overlayFields, setOverlayFields] = useState<TemplateOverlayField[]>([])
@@ -187,14 +202,13 @@ export function TemplateEditorPage() {
     setIsActive(tpl.isActive)
     setPrimarySignerId(ver.primarySignerId ?? '')
     setSecondarySignerId(ver.secondarySignerId ?? '')
-    const parsedLayout = parseJsonSafe<RawLayoutJson>(ver.layoutConfigJson, {})
-    setAccentColor(
-      parsedLayout.accentColor && /^#[0-9a-fA-F]{6}$/.test(parsedLayout.accentColor)
-        ? parsedLayout.accentColor
-        : '#0F172A',
-    )
-    setBilingual(Boolean(parsedLayout.bilingual))
-    setSecondaryTitle(parsedLayout.secondaryTitle ?? '')
+
+    const parsedLayout = parsePresetLayout(ver.layoutConfigJson, ver.baseStyle)
+    setPresetTheme(parsedLayout.presetTheme)
+    setAccentColor(parsedLayout.accentColor)
+    setBilingual(parsedLayout.bilingual)
+    setSecondaryTitle(parsedLayout.secondaryTitle)
+
     const hydrated = hydrateOverlayFields(ver.layoutConfigJson)
     setOverlayFields(hydrated)
     setSelectedFieldId(hydrated[0]?.id ?? null)
@@ -214,6 +228,15 @@ export function TemplateEditorPage() {
       }
     }
   }, [localBgUrl])
+
+  const activePresetDef = PRESET_MAP[presetTheme]
+
+  const selectPresetTheme = (nextId: PresetThemeId) => {
+    const def = PRESET_MAP[nextId]
+    setPresetTheme(nextId)
+    setBaseStyle(def.baseStyle)
+    setAccentColor(def.defaultAccent)
+  }
 
   const selectedField = useMemo(
     () => overlayFields.find((f) => f.id === selectedFieldId) ?? null,
@@ -290,7 +313,6 @@ export function TemplateEditorPage() {
     let nextX = Math.max(0, Math.min(95, Math.round((state.origX + dxPct) * 2) / 2))
     const nextY = Math.max(0, Math.min(94, Math.round((state.origY + dyPct) * 2) / 2))
 
-    // Snap horizontally to canvas center
     const center = nextX + field.width / 2
     if (Math.abs(center - 50) < 1.5) {
       nextX = Math.max(0, Math.round((50 - field.width / 2) * 2) / 2)
@@ -332,6 +354,7 @@ export function TemplateEditorPage() {
     mutationFn: () => {
       const parsedDays = defaultValidityDays.trim() ? Number(defaultValidityDays) : null
       const layoutPayload = {
+        presetTheme,
         accentColor,
         showQr: true,
         showFingerprint: true,
@@ -417,7 +440,7 @@ export function TemplateEditorPage() {
       const { blob } = await apiDownloadBlob(`/api/templates/${id}/preview-pdf`, {
         method: 'POST',
         body: {
-          sampleRecipientName: 'Deniz Aksoy',
+          sampleRecipientName: 'Ahmet Emre Çelik',
           sampleTitle: name || template?.name,
           sampleMetadataJson: JSON.stringify(sampleMeta),
         },
@@ -437,6 +460,13 @@ export function TemplateEditorPage() {
     ...BUILTIN_TOKENS,
     ...schemaFields.map((sf) => `{{${sf.key}}}`),
   ]
+
+  const previewMetrics = useMemo(() => {
+    if (schemaFields.length > 0) {
+      return schemaFields.slice(0, 4).map((sf) => ({ label: sf.label, value: sf.key }))
+    }
+    return activePresetDef.sampleMetadata
+  }, [schemaFields, activePresetDef])
 
   if (isLoading) {
     return (
@@ -478,6 +508,9 @@ export function TemplateEditorPage() {
             <Badge variant="blue" className="font-mono">
               {t('templates.version', { version: template.currentVersion })}
             </Badge>
+            {baseStyle !== 'CustomUpload' && (
+              <Badge variant="neutral">{t(`templates.presets.${presetTheme}.name`)}</Badge>
+            )}
           </div>
         </div>
 
@@ -511,7 +544,7 @@ export function TemplateEditorPage() {
 
         <TabsContent value="canvas">
           <div className="grid gap-6 xl:grid-cols-12">
-            {/* Left Rail: Template Configuration & Tokens */}
+            {/* Left Rail: Template Configuration */}
             <div className="space-y-5 xl:col-span-3">
               <div className="space-y-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
                 <div className="space-y-1.5">
@@ -550,29 +583,12 @@ export function TemplateEditorPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="st-style">{t('templates.fields.baseStyle')}</Label>
-                    <Select
-                      id="st-style"
-                      value={baseStyle}
-                      onChange={(e) => setBaseStyle(e.target.value as TemplateBaseStyle)}
-                      disabled={!canManage}
-                    >
-                      {(['ModernMinimal', 'ClassicAcademic', 'CorporateAuth', 'HrLetterhead', 'CustomUpload'] as const).map(
-                        (s) => (
-                          <option key={s} value={s}>
-                            {t(`templates.styles.${s}`)}
-                          </option>
-                        ),
-                      )}
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1.5">
                     <Label htmlFor="st-days">{t('templates.fields.defaultValidityDays')}</Label>
                     <Input
                       id="st-days"
                       type="number"
                       min={1}
+                      max={3650}
                       value={defaultValidityDays}
                       onChange={(e) => setDefaultValidityDays(e.target.value)}
                       disabled={!canManage}
@@ -580,7 +596,56 @@ export function TemplateEditorPage() {
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
+                {/* Accent Swatches & Picker */}
+                {baseStyle !== 'CustomUpload' && (
+                  <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3">
+                    <div className="flex items-center justify-between">
+                      <Label>{t('templates.studio.accentColor')}</Label>
+                      {canManage && accentColor.toUpperCase() !== activePresetDef.defaultAccent.toUpperCase() && (
+                        <button
+                          type="button"
+                          onClick={() => setAccentColor(activePresetDef.defaultAccent)}
+                          className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                        >
+                          <RotateCcw className="h-2.5 w-2.5" />
+                          <span>{t('templates.studio.resetAccent')}</span>
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {activePresetDef.swatches.map((hex) => {
+                        const active = accentColor.toUpperCase() === hex.toUpperCase()
+                        return (
+                          <button
+                            key={hex}
+                            type="button"
+                            disabled={!canManage}
+                            onClick={() => setAccentColor(hex)}
+                            style={{ backgroundColor: hex }}
+                            className={`flex h-6 w-6 items-center justify-center rounded-full border transition-transform cursor-pointer ${
+                              active
+                                ? 'scale-110 border-[var(--text-primary)] ring-2 ring-[var(--text-primary)]/20'
+                                : 'border-black/15 dark:border-white/20'
+                            }`}
+                            aria-label={hex}
+                          >
+                            {active && <Check className="h-3 w-3 text-white drop-shadow-xs" />}
+                          </button>
+                        )
+                      })}
+                      <Input
+                        type="color"
+                        value={accentColor}
+                        onChange={(e) => setAccentColor(e.target.value)}
+                        disabled={!canManage}
+                        className="ml-auto h-7 w-9 cursor-pointer p-0.5"
+                        aria-label={t('templates.studio.accentColor')}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-3">
                   <Label htmlFor="st-p-signer">{t('templates.fields.primarySigner')}</Label>
                   <Select
                     id="st-p-signer"
@@ -641,7 +706,7 @@ export function TemplateEditorPage() {
                 </div>
 
                 {canManage && (
-                  <div className="border-t border-[var(--border-hairline)] pt-3">
+                  <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3">
                     <input
                       ref={bgInputRef}
                       type="file"
@@ -720,8 +785,8 @@ export function TemplateEditorPage() {
               </div>
             </div>
 
-            {/* Center Stage: A4 Interactive Canvas */}
-            <div className="space-y-3 xl:col-span-6">
+            {/* Center Stage: Live A4 Visual Canvas + 10-Preset Visual Switcher */}
+            <div className="space-y-4 xl:col-span-6">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
                 <span>
                   {baseStyle === 'CustomUpload'
@@ -732,170 +797,164 @@ export function TemplateEditorPage() {
               </div>
 
               <div className="flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4 sm:p-6">
-                <div
-                  ref={canvasRef}
-                  tabIndex={0}
-                  onKeyDown={handleCanvasKeyDown}
-                  onClick={() => setSelectedFieldId(null)}
-                  className="relative w-full overflow-hidden rounded border border-slate-300 bg-white text-slate-900 shadow-sm outline-none select-none"
-                  style={{
-                    aspectRatio: orientation === 'Landscape' ? '297 / 210' : '210 / 297',
-                    maxWidth: orientation === 'Landscape' ? '680px' : '460px',
-                  }}
-                >
-                  {baseStyle === 'CustomUpload' ? (
-                    <>
-                      {localBgUrl ? (
-                        <img
-                          src={localBgUrl}
-                          alt={name}
-                          className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-                        />
-                      ) : (
+                {baseStyle === 'CustomUpload' ? (
+                  <div
+                    ref={canvasRef}
+                    tabIndex={0}
+                    onKeyDown={handleCanvasKeyDown}
+                    onClick={() => setSelectedFieldId(null)}
+                    className="relative w-full overflow-hidden rounded border border-slate-300 bg-white text-slate-900 shadow-sm outline-none select-none"
+                    style={{
+                      aspectRatio: orientation === 'Landscape' ? '297 / 210' : '210 / 297',
+                      maxWidth: orientation === 'Landscape' ? '680px' : '460px',
+                    }}
+                  >
+                    {localBgUrl ? (
+                      <img
+                        src={localBgUrl}
+                        alt={name}
+                        className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                      />
+                    ) : (
+                      <div
+                        className="pointer-events-none absolute inset-0 opacity-40"
+                        style={{
+                          backgroundImage:
+                            'linear-gradient(to right, #cbd5e1 1px, transparent 1px), linear-gradient(to bottom, #cbd5e1 1px, transparent 1px)',
+                          backgroundSize: '24px 24px',
+                        }}
+                      />
+                    )}
+
+                    {snapCenterActive && (
+                      <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-emerald-500" />
+                    )}
+
+                    {overlayFields.map((field) => {
+                      const isSelected = field.id === selectedFieldId
+                      const isQr = field.token === '{{QrCode}}'
+                      return (
                         <div
-                          className="pointer-events-none absolute inset-0 opacity-40"
-                          style={{
-                            backgroundImage:
-                              'linear-gradient(to right, #cbd5e1 1px, transparent 1px), linear-gradient(to bottom, #cbd5e1 1px, transparent 1px)',
-                            backgroundSize: '24px 24px',
+                          key={field.id}
+                          onPointerDown={(e) => handlePointerDown(e, field)}
+                          onPointerMove={(e) => handlePointerMove(e, field)}
+                          onPointerUp={handlePointerUp}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setSelectedFieldId(field.id)
                           }}
-                        />
-                      )}
+                          style={{
+                            left: `${field.x}%`,
+                            top: `${field.y}%`,
+                            width: `${field.width}%`,
+                            color: field.color,
+                            fontSize: `${Math.max(9, Math.round(field.fontSize * 0.72))}px`,
+                            fontWeight: field.fontWeight === 'bold' ? 700 : field.fontWeight === 'semibold' ? 600 : 400,
+                            textAlign: field.textAlign,
+                          }}
+                          className={`absolute cursor-move rounded px-1 py-0.5 transition-shadow ${
+                            isSelected
+                              ? 'ring-2 ring-blue-500 bg-blue-500/10'
+                              : 'ring-1 ring-dashed ring-slate-400/70 hover:ring-slate-600'
+                          }`}
+                        >
+                          {isQr ? (
+                            <div className="flex aspect-square w-full items-center justify-center border border-slate-300 bg-white">
+                              <QrCode className="h-3/4 w-3/4 text-slate-900" />
+                            </div>
+                          ) : (
+                            <span className="block truncate leading-tight">
+                              {previewTokenText(field.token, orgName, name)}
+                            </span>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div
+                    className="w-full overflow-hidden rounded shadow-md ring-1 ring-black/15 dark:ring-white/15"
+                    style={{ maxWidth: orientation === 'Landscape' ? '680px' : '450px' }}
+                  >
+                    <TemplatePreviewCard
+                      presetTheme={presetTheme}
+                      orientation={orientation}
+                      category={category}
+                      title={name || template.name}
+                      recipientName="Ahmet Emre Çelik"
+                      organizationName={orgName}
+                      verifiedDomain={orgDomain}
+                      trustTier={orgTrustTier}
+                      accentColor={accentColor}
+                      bilingual={bilingual}
+                      secondaryTitle={secondaryTitle}
+                      primarySignerName={primarySigner?.fullName ?? null}
+                      primarySignerTitle={primarySigner?.title ?? null}
+                      secondarySignerName={secondarySigner?.fullName ?? null}
+                      secondarySignerTitle={secondarySigner?.title ?? null}
+                      metadata={previewMetrics}
+                    />
+                  </div>
+                )}
+              </div>
 
-                      {snapCenterActive && (
-                        <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-emerald-500" />
-                      )}
-
-                      {overlayFields.map((field) => {
-                        const isSelected = field.id === selectedFieldId
-                        const isQr = field.token === '{{QrCode}}'
-                        return (
-                          <div
-                            key={field.id}
-                            onPointerDown={(e) => handlePointerDown(e, field)}
-                            onPointerMove={(e) => handlePointerMove(e, field)}
-                            onPointerUp={handlePointerUp}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setSelectedFieldId(field.id)
-                            }}
-                            style={{
-                              left: `${field.x}%`,
-                              top: `${field.y}%`,
-                              width: `${field.width}%`,
-                              color: field.color,
-                              fontSize: `${Math.max(9, Math.round(field.fontSize * 0.72))}px`,
-                              fontWeight: field.fontWeight === 'bold' ? 700 : field.fontWeight === 'semibold' ? 600 : 400,
-                              textAlign: field.textAlign,
-                            }}
-                            className={`absolute cursor-move rounded px-1 py-0.5 transition-shadow ${
-                              isSelected
-                                ? 'ring-2 ring-blue-500 bg-blue-500/10'
-                                : 'ring-1 ring-dashed ring-slate-400/70 hover:ring-slate-600'
-                            }`}
-                          >
-                            {isQr ? (
-                              <div className="flex aspect-square w-full items-center justify-center border border-slate-300 bg-white">
-                                <QrCode className="h-3/4 w-3/4 text-slate-900" />
-                              </div>
-                            ) : (
-                              <span className="block truncate leading-tight">
-                                {previewTokenText(field.token, orgName, name)}
-                              </span>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </>
-                  ) : (
-                    /* Built-in Institutional Style Live Structural Preview */
-                    <div
-                      className={`flex h-full flex-col justify-between p-5 sm:p-7 ${
-                        baseStyle === 'ClassicAcademic' ? 'border-8 border-double border-slate-700' : ''
+              {/* 10-Preset Live Design Switcher Strip */}
+              <div className="space-y-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    {t('templates.studio.presetDesign')}
+                  </p>
+                  {canManage && (
+                    <button
+                      type="button"
+                      onClick={() => setBaseStyle('CustomUpload')}
+                      className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                        baseStyle === 'CustomUpload'
+                          ? 'bg-[var(--bg-muted)] text-[var(--text-primary)]'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
-                      <div className="flex items-start justify-between border-b border-slate-200 pb-3">
-                        <div className="flex items-center gap-2">
-                          {baseStyle === 'ModernMinimal' && (
-                            <span className="h-8 w-1.5 rounded-full" style={{ backgroundColor: accentColor }} />
-                          )}
-                          <div>
-                            <p className="text-xs font-bold text-slate-900">{orgName}</p>
-                            <p className="text-[10px] text-slate-500">
-                              {user?.organization?.websiteDomain || brandConfig.brandName}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className="rounded border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider"
-                          style={{ borderColor: accentColor, color: accentColor }}
-                        >
-                          {t(`verify.categories.${category}`)}
-                        </span>
-                      </div>
+                      {t('templates.studio.switchToCustom')}
+                    </button>
+                  )}
+                </div>
 
-                      <div
-                        className={`my-auto space-y-2 py-4 ${
-                          baseStyle === 'ClassicAcademic' ? 'text-center' : 'text-left'
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {TEMPLATE_PRESETS.map((preset) => {
+                    const isSelected = baseStyle !== 'CustomUpload' && presetTheme === preset.id
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        disabled={!canManage}
+                        onClick={() => selectPresetTheme(preset.id)}
+                        className={`flex flex-col gap-1.5 rounded-md border p-2 text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'border-[var(--text-primary)] bg-[var(--bg-muted)]/70'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
                         }`}
                       >
-                        <p className="text-[10px] uppercase tracking-widest text-slate-500">
-                          {t(`templates.styles.${baseStyle}`)}
-                        </p>
-                        <h3 className="text-base font-bold text-slate-900 sm:text-xl">{name || template.name}</h3>
-                        {bilingual && secondaryTitle.trim() && (
-                          <p className="text-xs italic text-slate-600">{secondaryTitle}</p>
-                        )}
-                        <p className="text-xs text-slate-500">Deniz Aksoy</p>
-                        {schemaFields.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-2">
-                            {schemaFields.slice(0, 4).map((sf) => (
-                              <span
-                                key={sf.key}
-                                className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[9px] text-slate-600"
-                              >
-                                {sf.label}: <strong className="font-mono">{sf.key}</strong>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex items-end justify-between border-t border-slate-200 pt-3">
-                        <div className="flex gap-6">
-                          {primarySigner && (
-                            <div>
-                              <div className="mb-1 h-4 w-20 border-b border-slate-400" />
-                              <p className="text-[10px] font-semibold text-slate-900">{primarySigner.fullName}</p>
-                              <p className="text-[9px] text-slate-500">{primarySigner.title}</p>
-                            </div>
-                          )}
-                          {secondarySigner && (
-                            <div>
-                              <div className="mb-1 h-4 w-20 border-b border-slate-400" />
-                              <p className="text-[10px] font-semibold text-slate-900">{secondarySigner.fullName}</p>
-                              <p className="text-[9px] text-slate-500">{secondarySigner.title}</p>
-                            </div>
+                        <div className="flex items-center justify-between">
+                          <span
+                            className="h-3 w-3 rounded-full border border-black/15 dark:border-white/20"
+                            style={{ backgroundColor: preset.defaultAccent }}
+                          />
+                          {preset.finish === 'dark' ? (
+                            <Moon className="h-2.5 w-2.5 text-[var(--text-muted)]" />
+                          ) : (
+                            <Sun className="h-2.5 w-2.5 text-[var(--text-muted)]" />
                           )}
                         </div>
-                        <div className="flex items-center gap-2 text-right">
-                          <div>
-                            <p className="font-mono text-[9px] font-semibold text-slate-800">
-                              {brandConfig.sampleValidCode}
-                            </p>
-                            <p className="text-[8px] text-slate-400">{brandConfig.brandName}</p>
-                          </div>
-                          <div className="flex h-11 w-11 items-center justify-center rounded border border-slate-200 bg-slate-50">
-                            <QrCode className="h-8 w-8 text-slate-900" />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                        <span className="line-clamp-2 text-[11px] leading-tight font-medium text-[var(--text-primary)]">
+                          {t(`templates.presets.${preset.id}.name`)}
+                        </span>
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
 
-              {/* Dynamic Token Palette */}
+              {/* Dynamic Token Palette (for CustomUpload mode) */}
               {canManage && (
                 <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
                   <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -1094,35 +1153,41 @@ export function TemplateEditorPage() {
           <div className="space-y-4">
             <p className="text-sm text-[var(--text-secondary)]">{t('templates.studio.historyDesc')}</p>
             <div className="divide-y divide-[var(--border-hairline)] rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-              {(versions ?? [template.latestVersion]).map((ver) => (
-                <div key={ver.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="blue" className="font-mono">
-                        v{ver.versionNumber}
-                      </Badge>
-                      <span className="text-sm font-medium">
-                        {t(`templates.styles.${ver.baseStyle}`)} · {t(`templates.orientations.${ver.orientation}`)}
-                      </span>
+              {(versions ?? [template.latestVersion]).map((ver) => {
+                const verParsed = parsePresetLayout(ver.layoutConfigJson, ver.baseStyle)
+                return (
+                  <div key={ver.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="blue" className="font-mono">
+                          v{ver.versionNumber}
+                        </Badge>
+                        <span className="text-sm font-medium">
+                          {ver.baseStyle === 'CustomUpload'
+                            ? t('templates.styles.CustomUpload')
+                            : t(`templates.presets.${verParsed.presetTheme}.name`)}{' '}
+                          · {t(`templates.orientations.${ver.orientation}`)}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)] tabular-nums">
+                        {formatDateTime(ver.createdAtUtc, locale)}
+                      </p>
                     </div>
-                    <p className="text-xs text-[var(--text-muted)] tabular-nums">
-                      {formatDateTime(ver.createdAtUtc, locale)}
-                    </p>
+                    {canManage && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          applyVersionToEditor(template, ver)
+                          toast.success(t('templates.studio.versionLoaded', { version: ver.versionNumber }))
+                        }}
+                      >
+                        {t('templates.studio.loadIntoEditor')}
+                      </Button>
+                    )}
                   </div>
-                  {canManage && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        applyVersionToEditor(template, ver)
-                        toast.success(t('templates.studio.versionLoaded', { version: ver.versionNumber }))
-                      }}
-                    >
-                      {t('templates.studio.loadIntoEditor')}
-                    </Button>
-                  )}
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         </TabsContent>

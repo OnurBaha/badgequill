@@ -279,7 +279,71 @@
       "versionLoaded": "Loaded v{{version}} into editor. Saving will publish a new immutable version.",
       "tabCanvas": "Design Canvas",
       "tabHistory": "Version History",
-      "snapCenter": "Center Guide"
+      "snapCenter": "Center Guide",
+      "presetDesign": "Ready-Made Design Preset (10 Styles)",
+      "accentColor": "Accent & Frame Color",
+      "resetAccent": "Reset",
+      "switchToCustom": "Custom Background (Drag & Drop)"
+    },
+    "gallery": {
+      "eyebrow": "VISUAL TEMPLATE GALLERY",
+      "readyTitle": "Ready-Made Institutional Gallery (10 Presets)",
+      "readySubtitle": "Inspect every curated design as a live A4 preview; clone into your workspace in one click and customize in Studio.",
+      "savedTitle": "Your Organization Templates",
+      "savedSubtitle": "Active versioned templates ready for single issuance, CSV batches, and external API calls.",
+      "allFinishes": "All Finishes",
+      "finishLight": "Light Paper",
+      "finishDark": "Dark Luxury",
+      "previewLarge": "Large Preview",
+      "usePreset": "Use This Template",
+      "creatingPreset": "Creating...",
+      "pdfPreview": "PDF Preview",
+      "previewModalSubtitle": "Live 1:1 preview matching the QuestPDF vector engine. Your organization name, authorized signers, and live QR code render automatically.",
+      "presetSelectedNotice": "Selected ready-made design: {{preset}}",
+      "customBlank": "Create Custom Background",
+      "presetsCount": "{{count}} ready designs"
+    },
+    "presets": {
+      "royal-prestige": {
+        "name": "Royal Prestige & Gold Foil",
+        "desc": "Ivory paper, triple navy & gold frame, serif typography & embossed Ed25519 seal."
+      },
+      "swiss-editorial": {
+        "name": "Swiss Editorial & Emerald",
+        "desc": "Obsidian architectural left spine, emerald accent strip & Swiss metric grid."
+      },
+      "obsidian-platinum": {
+        "name": "Sovereign Obsidian & Platinum",
+        "desc": "Midnight obsidian canvas, champagne-gold hairlines & dark-glass proof cards."
+      },
+      "official-guilloche": {
+        "name": "Official Security Guilloché",
+        "desc": "Banknote-inspired guilloché wave header, authorized entity panel & 4-column specs."
+      },
+      "executive-letterhead": {
+        "name": "Executive Compliance Letterhead",
+        "desc": "Formal portrait letterhead, attestation statement & structured compliance table."
+      },
+      "emerald-accreditation": {
+        "name": "Emerald Forest Accreditation",
+        "desc": "Deep forest emerald & antique gold double border with accreditation seal."
+      },
+      "crimson-honor": {
+        "name": "Burgundy Honor Diploma",
+        "desc": "Warm alabaster parchment, university burgundy & gold filigree honors seal."
+      },
+      "arctic-calibration": {
+        "name": "ISO Precision Calibration",
+        "desc": "Technical steel-cyan blueprint header, serial specs & conformance telemetry."
+      },
+      "midnight-cyber": {
+        "name": "Midnight Cyber & Sapphire",
+        "desc": "Dark carbon surface, electric sapphire circuit corners & zero-trust badges."
+      },
+      "minimal-atelier": {
+        "name": "Minimal Ivory Atelier",
+        "desc": "Warm gallery paper, ultra-fine architectural border & monochrome wax seal."
+      }
     }
   },
   "documents": {

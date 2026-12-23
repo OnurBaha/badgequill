@@ -279,7 +279,71 @@
       "versionLoaded": "v{{version}} düzeni editöre yüklendi. Kaydettiğinizde yeni sürüm oluşur.",
       "tabCanvas": "Tasarım Tuvali",
       "tabHistory": "Sürüm Geçmişi",
-      "snapCenter": "Merkez Hiza"
+      "snapCenter": "Merkez Hiza",
+      "presetDesign": "Hazır Tasarım Teması (10 Stil)",
+      "accentColor": "Vurgu & Çerçeve Rengi",
+      "resetAccent": "Varsayılan",
+      "switchToCustom": "Özel Arka Plan (Sürükle-Bırak)"
+    },
+    "gallery": {
+      "eyebrow": "GÖRSEL ŞABLON GALERİSİ",
+      "readyTitle": "Hazır Kurumsal Tasarım Galerisi (10 Şablon)",
+      "readySubtitle": "Tüm hazır tasarımları gerçek A4 önizlemesiyle inceleyin; tek tıkla kurumunuza ekleyip Stüdyo'da özelleştirin.",
+      "savedTitle": "Kurumunuzun Kayıtlı Şablonları",
+      "savedSubtitle": "Belge düzenleme, toplu CSV ve API üretiminde aktif olarak kullanabileceğiniz şablonlarınız.",
+      "allFinishes": "Tüm Tonlar",
+      "finishLight": "Açık Zemin",
+      "finishDark": "Koyu Lüks",
+      "previewLarge": "Büyük Önizle",
+      "usePreset": "Bu Şablonu Kullan",
+      "creatingPreset": "Oluşturuluyor...",
+      "pdfPreview": "PDF Önizle",
+      "previewModalSubtitle": "Birebir QuestPDF vektör çıktısının canlı önizlemesidir. Kurum adınız, imza yetkiliniz ve canlı QR kodunuz otomatik yerleşir.",
+      "presetSelectedNotice": "Seçili hazır tasarım: {{preset}}",
+      "customBlank": "Özel Arka Plan Oluştur",
+      "presetsCount": "{{count}} hazır tasarım"
+    },
+    "presets": {
+      "royal-prestige": {
+        "name": "Royal Prestige & Altın Varak",
+        "desc": "Fildişi kağıt, lacivert + altın üçlü çerçeve ve kabartmalı Ed25519 mühür."
+      },
+      "swiss-editorial": {
+        "name": "İsviçre Editoryal & Zümrüt",
+        "desc": "Sol koyu obsidian omurga, zümrüt vurgu şeridi ve İsviçre ızgara tipografisi."
+      },
+      "obsidian-platinum": {
+        "name": "Siyah Obsidian & Platin",
+        "desc": "Derin gece tuvali, şampanya-altın çerçeve ve koyu cam doğrulama kartları."
+      },
+      "official-guilloche": {
+        "name": "Resmi Güvenlik Guilloché",
+        "desc": "Banknot esintili guilloché dalga başlık, yetki kutusu ve 4 sütunlu teknik tablo."
+      },
+      "executive-letterhead": {
+        "name": "Kurumsal İSG & İK Antetli",
+        "desc": "Resmi dikey antet, mevzuat teyit paragrafı ve düzenli uyumluluk tablosu."
+      },
+      "emerald-accreditation": {
+        "name": "Zümrüt Akreditasyon",
+        "desc": "Koyu zümrüt ve antik altın çift çerçeve, resmi kurumsal akreditasyon mührü."
+      },
+      "crimson-honor": {
+        "name": "Bordo Onur Diploması",
+        "desc": "Sıcak parşömen, üniversite bordosu + altın filigran kenarlık ve onur mührü."
+      },
+      "arctic-calibration": {
+        "name": "ISO Hassas Kalibrasyon",
+        "desc": "Teknik blueprint çelik-mavi başlık, seri no ve periyodik kalibrasyon çizelgesi."
+      },
+      "midnight-cyber": {
+        "name": "Gece Siber & Safir",
+        "desc": "Karbon koyu zemin, safir devre köşeleri ve sıfır-güven teknoloji sertifikası."
+      },
+      "minimal-atelier": {
+        "name": "Minimal Fildişi Atölye",
+        "desc": "Müze kağıdı dokusu, ultra ince mimari çerçeve ve monokrom balmumu mühür."
+      }
     }
   },
   "documents": {

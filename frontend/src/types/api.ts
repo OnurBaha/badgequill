@@ -233,6 +233,9 @@ export interface TemplateSummaryDto {
   backgroundImagePath: string | null
   createdAtUtc: string
   updatedAtUtc: string | null
+  latestLayoutConfigJson?: string | null
+  latestSchemaFieldsJson?: string | null
+  latestPrimarySignerSnapshotJson?: string | null
 }
 
 export interface TemplateDetailDto {
