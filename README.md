@@ -11,7 +11,7 @@
 ![React 19](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)
 ![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/xUnit-73%20Passing-10B981)
+![Tests](https://img.shields.io/badge/xUnit-85%20Passing-10B981)
 
 **Multi-tenant verifiable document automation, expiry/renewal tracking, and dual-signed cryptographic QR credentials.**
 <br />
@@ -61,22 +61,28 @@ Real-time lifecycle KPIs, 30-day **Human Scans vs Bot/Crawler Traffic** telemetr
 
 <img src="docs/assets/screenshots/dashboard.png" alt="BadgeQuill Organization Analytics Dashboard" width="100%" />
 
-### Interactive A4 Template Studio & Document Lifecycle
+### Visual Template Gallery (10 Curated Presets) & Interactive A4 Studio
 
-Design immutable, version-controlled templates across 4 institutional styles (plus drag-and-drop custom background overlays and bilingual `TR + EN` layouts), manage Maker-Checker approval queues, run async CSV bulk batches with ZIP downloads, and digitize historical archives.
+Browse **10 ready-to-use vector-ornamented presets** (light & dark finishes including *Royal Prestige & Gold Foil*, *Swiss Editorial & Emerald*, *Sovereign Obsidian & Platinum*, *Official Security Guilloché*, *Executive Compliance Letterhead*, *Emerald Accreditation*, *Burgundy Honor*, *ISO Precision Calibration*, *Midnight Cyber*, and *Minimal Atelier*) with live 1:1 A4 miniature previews, instant accent color customization, bilingual `TR + EN` layouts, custom drag-and-drop overlays, and immutable template versioning.
 
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/assets/screenshots/template-studio.png" alt="BadgeQuill Interactive A4 Template Studio" />
-      <p align="center"><sub><b>Template Studio</b> — Live A4 canvas, dynamic tokens, bilingual TR+EN toggle, version history & QuestPDF test</sub></p>
+      <img src="docs/assets/screenshots/templates-gallery.png" alt="BadgeQuill Visual Template Gallery" />
+      <p align="center"><sub><b>Visual Template Gallery (`/templates`)</b> — Live A4 miniatures for saved templates & 10 ready-made luxury presets</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/assets/screenshots/documents.png" alt="BadgeQuill Documents, Maker-Checker Approvals & Bulk CSV" />
-      <p align="center"><sub><b>Documents & Lifecycle</b> — Filterable table, Maker-Checker approvals, revocations, renewals, Bulk CSV & Historical Import</sub></p>
+      <img src="docs/assets/screenshots/template-studio.png" alt="BadgeQuill Interactive A4 Template Studio" />
+      <p align="center"><sub><b>Template Studio</b> — Live 1:1 A4 canvas, 10-preset visual switcher, accent swatches, bilingual TR+EN & live QuestPDF test</sub></p>
     </td>
   </tr>
 </table>
+
+### Document Lifecycle, Maker-Checker Approvals & Bulk CSV
+
+Manage filterable document lifecycles, Maker-Checker approval queues, revocations, linked renewal chains, async `CsvHelper` bulk batches with ZIP exports, and historical archive imports.
+
+<img src="docs/assets/screenshots/documents.png" alt="BadgeQuill Documents, Maker-Checker Approvals & Bulk CSV" width="100%" />
 
 ### Public Verification Portal & Searchable Authorized Directory
 
@@ -140,9 +146,9 @@ flowchart LR
 | **PostgreSQL 16 Craft** | `UUIDv7` primary keys (`Guid.CreateVersion7()`), `AsNoTracking()` read projections, PostgreSQL native `xmin` optimistic concurrency tokens, `pg_trgm` GIN substring search indexes, partial unique/expiry/outbox indexes, and immutable `DocumentTemplateVersions` snapshots. |
 | **Dual Cryptographic Signing** | Deterministic canonical JSON (sorted keys, Unicode NFC, microsecond-truncated UTC timestamps) signed with `SHA-256` + `HMAC-SHA256` + per-organization asymmetric **`Ed25519`** (`BouncyCastle.Cryptography`) + **`StatusSignature`** covering revocation/lifecycle tampering. Exports W3C Verifiable Credential `proof.json` and RFC 8037 `.well-known/jwks.json`. |
 | **2-Layer Institutional Trust** | **Tier 1:** Automated DNS TXT lookup (`DnsClient`) + domain-matched corporate email OTP (free webmail blocklist, 5-attempt lockout). **Tier 2:** Turkish 10-digit VKN modulus-10 checksum + magic-byte-validated private KYB review by Platform SuperAdmin. |
-| **Rendering & Async Workers** | `QuestPDF` (`LicenseType.Community`) + `QRCoder` (`PngByteQRCode` in `using` blocks) rendering 4 built-in styles, bilingual `TR + EN` layouts, and percentage-coordinate custom overlays to PDF & `150 DPI` PNG with live watermarks (`REVOKED`, `EXPIRED`, `PREVIEW`). `Channel`-backed `CsvHelper` batch processor with ZIP export + deduplicated `30/7/1`-day reminders. |
+| **Rendering & Async Workers** | `QuestPDF` (`LicenseType.Community`) + `QRCoder` (`PngByteQRCode` in `using` blocks) rendering **10 curated SVG-ornamented institutional presets** (light & dark finishes, scalloped Ed25519 seals, guilloché waves, architectural spines), bilingual `TR + EN` layouts, and percentage-coordinate custom overlays to single-page A4 PDF & `150 DPI` PNG with live watermarks (`REVOKED`, `EXPIRED`, `PREVIEW`). `Channel`-backed `CsvHelper` batch processor with ZIP export + deduplicated `30/7/1`-day reminders. |
 | **Security & Integrations** | `PBKDF2-HMAC-SHA512` (210k iterations), refresh token family reuse detection, AES-256-GCM at-rest encryption for Ed25519 private keys & webhook secrets, strict SSRF URL/DNS guard (blocks loopback, RFC 1918, CGNAT, IMDS `169.254.0.0/16`, redirects), exponential webhook retry outbox, scoped `X-Api-Key` endpoints, fraud anomaly alerts, and `.NET 10` sliding-window rate limiting. |
-| **Frontend Craft** | Strict TypeScript (zero `any`), Light & Obsidian Dark themes (`#ffffff` / `#0b0d12`), **100% bilingual `TR / EN` i18n (579 verified keys)**, route-level lazy splitting, camera QR scanner (`jsQR`), drag-and-drop A4 Template Studio with center snap guides, Recharts analytics, and zero `npm audit` vulnerabilities. |
+| **Frontend Craft** | Strict TypeScript (zero `any`), Light & Obsidian Dark themes (`#ffffff` / `#0b0d12`), **100% bilingual `TR / EN` i18n (619 verified keys)**, route-level lazy splitting, camera QR scanner (`jsQR`), 1:1 A4 Visual Template Gallery & drag-and-drop Template Studio, Recharts analytics, and zero `npm audit` vulnerabilities. |
 
 ---
 
@@ -160,7 +166,7 @@ src/
  ├── BadgeQuill.Infrastructure  # Ed25519/AES-GCM/HMAC crypto, QuestPDF/QRCoder, DNS TXT, SSRF guard, workers
  └── BadgeQuill.WebAPI          # REST controllers, JWT/Wallet/X-Api-Key auth, RFC 7807 middleware, rate limiting, Dockerfile
 tests/
- └── BadgeQuill.Tests           # xUnit suite (73 tests: schema, tenancy, crypto tamper, wallet, directory, bulk verify, fraud, historical, SSRF, PDF/PNG)
+ └── BadgeQuill.Tests           # xUnit suite (85 tests: schema, tenancy, crypto tamper, 10-preset PDF/PNG, wallet, directory, bulk verify, fraud, historical, SSRF)
 frontend/                       # React 19, strict TypeScript, Vite, Tailwind v4, Radix UI, TanStack Query, Recharts, TR/EN i18n
 docs/
  ├── WHITE_LABEL_DEPLOYMENT.md  # Production Docker Compose & KalibreWorks white-label deployment guide
